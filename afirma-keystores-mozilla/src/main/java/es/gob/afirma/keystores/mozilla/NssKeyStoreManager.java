@@ -28,6 +28,8 @@ public final class NssKeyStoreManager extends AOKeyStoreManager {
 
 	private static Provider nssProvider = null;
 
+	private static Boolean initializedUseSharedNss = null;
+
 	private final boolean useSharedNss;
 
 	/** Componente padre sobre el que montar los di&aacute;logos modales. */
@@ -38,7 +40,7 @@ public final class NssKeyStoreManager extends AOKeyStoreManager {
 	 * @param sharedNss Si se indica <code>true</code> se usa el directorio de NSS compartido (de sistema), si por
 	 *                  el contrario se indica <code>false</code> se usa el NSS espec&iacute;fico de Mozilla. */
 	public NssKeyStoreManager(final Object parent, final boolean sharedNss) {
-		setKeyStoreType(AOKeyStore.MOZ_UNI);
+		setKeyStoreType(sharedNss ? AOKeyStore.SHARED_NSS : AOKeyStore.MOZ_UNI);
 		this.parentComponent = parent;
 		this.useSharedNss = sharedNss;
 	}
@@ -103,16 +105,32 @@ public final class NssKeyStoreManager extends AOKeyStoreManager {
 	}
 
 	/** Carga e instala el proveedor de seguridad para el acceso al almac&eacute;n de NSS.
+	 * Debido a que {@code libsoftokn3} + {@code SunPKCS11} solo admite una inicializaci&oacute;n de
+	 * {@code configdir} por proceso JVM, si NSS ya fue inicializado para el almac&eacute;n contrario
+	 * ({@code SHARED_NSS} frente a {@code MOZ_UNI}), este m&eacute;todo registra un error y devuelve
+	 * {@code null} (incluso con {@code forceReset=true}) para evitar devolver silenciosamente
+	 * certificados del almac&eacute;n equivocado, manteniendo operativos los m&oacute;dulos PKCS#11 externos.
 	 * @param useSharedNss Si se indica <code>true</code> se usa el directorio de NSS compartido (de sistema), si por
 	 *                     el contrario se indica <code>false</code> se usa el NSS espec&iacute;fico de Mozilla.
 	 * @param forceReset Si se indica <code>true</code> no se reutiliza el proveedor y siempre se crea uno
-	 *                   nuevo. Si se indica <code>false</code> y ya hab&iacute; un proveedor cargado, lo recupera
-	 *                   directamente, reutiliz&aacute;ndolo.
-	 * @return Proveedor para el acceso a NSS. */
-	private static Provider getNssProvider(final boolean useSharedNss, final boolean forceReset) {
+	 *                   nuevo (siempre que coincida {@code useSharedNss}). Si se indica <code>false</code> y ya
+	 *                   hab&iacute;a un proveedor cargado para el mismo almac&eacute;n, lo recupera directamente.
+	 * @return Proveedor para el acceso a NSS, o {@code null} si no pudo cargarse o existe conflicto de almac&eacute;n. */
+	private static synchronized Provider getNssProvider(final boolean useSharedNss, final boolean forceReset) {
+		if (initializedUseSharedNss != null && initializedUseSharedNss.booleanValue() != useSharedNss) {
+			LOGGER.severe(
+				"El proveedor NSS ya fue inicializado en esta JVM para el almacen " //$NON-NLS-1$
+				+ (initializedUseSharedNss.booleanValue() ? AOKeyStore.SHARED_NSS.getName() : AOKeyStore.MOZ_UNI.getName())
+				+ " y no puede cambiarse a " //$NON-NLS-1$
+				+ (useSharedNss ? AOKeyStore.SHARED_NSS.getName() : AOKeyStore.MOZ_UNI.getName())
+				+ " sin reiniciar la aplicacion" //$NON-NLS-1$
+			);
+			return null;
+		}
 		if (nssProvider != null) {
 			if (forceReset) {
 				Security.removeProvider(nssProvider.getName());
+				nssProvider = null;
 			}
 			else {
 				return (Provider) nssProvider.clone();
@@ -120,6 +138,9 @@ public final class NssKeyStoreManager extends AOKeyStoreManager {
 		}
 		try {
 			nssProvider = MozillaKeyStoreUtilities.loadNSS(useSharedNss);
+			if (nssProvider != null && initializedUseSharedNss == null) {
+				initializedUseSharedNss = Boolean.valueOf(useSharedNss);
+			}
 		}
 		catch (final Exception e) {
 			LOGGER.log(Level.SEVERE, "Error obteniendo el proveedor NSS: " + e, e); //$NON-NLS-1$

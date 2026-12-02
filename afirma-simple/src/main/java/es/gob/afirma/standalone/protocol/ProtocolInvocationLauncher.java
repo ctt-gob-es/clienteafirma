@@ -110,7 +110,7 @@ public final class ProtocolInvocationLauncher {
      */
     private static ProtocolVersion requestedProtocolVersion = null;
 
-    private static LoadKeystoreTask loadKeyStoreTask = null;
+    private static volatile LoadKeystoreTask loadKeyStoreTask = null;
 
 	/**
 	 * Recupera la entrada con la clave y certificado prefijados para las
@@ -1151,10 +1151,14 @@ public final class ProtocolInvocationLauncher {
 	 * o el configurado en Autofirma para la invocaci&oacute;n por protocolo, siempre que
 	 * no sea un almac&eacute;n en fichero o tarjeta.
 	 */
-	public static void initLoadKeyStoreTask() {
+	public static synchronized void initLoadKeyStoreTask() {
 		if (loadKeyStoreTask == null) {
-			loadKeyStoreTask = new LoadKeystoreTask();
-			loadKeyStoreTask.start();
+			final LoadKeystoreTask task = new LoadKeystoreTask();
+			if (task.getAOKeyStore() != null) {
+				LOGGER.info("Iniciamos la carga del almacen de claves por defecto en segundo plano: " + task.getAOKeyStore().getName()); //$NON-NLS-1$
+				task.start();
+				loadKeyStoreTask = task;
+			}
 		}
 	}
 

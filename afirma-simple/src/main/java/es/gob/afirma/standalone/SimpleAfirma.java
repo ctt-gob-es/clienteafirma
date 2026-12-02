@@ -306,20 +306,25 @@ public final class SimpleAfirma implements PropertyChangeListener, WindowListene
 
     private void loadDefaultKeyStore() {
 
-        // Si el almacen por defecto es el de Mozilla, intentamos una precarga temprana
-        final String defaultKeyStore = PreferencesManager.get(
-        		PreferencesManager.PREFERENCE_KEYSTORE_DEFAULT_STORE);
+        final AOKeyStore defaultKeyStore = SimpleKeyStoreManager.getDefaultKeyStoreType();
 
-        // Si se ha hecho una precarga previa, puede darse el caso de que se haya cargado
-        // el almacen que debe o que el almacen por defecto sea distinto
-        if (this.ksManager != null) {
-        	// Si el almacen que se cargo era el correcto, se omite volver a cargar el almacen
-        	if (PreferencesManager.VALUE_KEYSTORE_DEFAULT.equals(defaultKeyStore)) {
-        		LOGGER.info("Se omite la carga concurrente de almacen por haberse hecho una precarga previa"); //$NON-NLS-1$
-        		return;
+        // Si se ha hecho una precarga previa, comprobamos que el almacen precargado
+        // coincida con el almacen por defecto configurado actualmente
+        synchronized (this) {
+        	if (this.ksManager != null) {
+        		// Si el almacen que se cargo era el correcto, se omite volver a cargar el almacen
+        		if (defaultKeyStore != null && defaultKeyStore.equals(this.ksManager.getType())) {
+        			LOGGER.info("Se omite la carga concurrente de almacen por haberse hecho una precarga previa"); //$NON-NLS-1$
+        			return;
+        		}
+        		// Si no era el correcto, lo descartamos dejando traza y continuamos con la carga
+        		LOGGER.warning(
+        			"El almacen precargado (" + this.ksManager.getType() //$NON-NLS-1$
+        				+ ") no coincide con el almacen por defecto actual (" + defaultKeyStore //$NON-NLS-1$
+        				+ "); se descarta para cargar el almacen configurado" //$NON-NLS-1$
+        		);
+        		this.ksManager = null;
         	}
-        	// Si no era el correcto, lo borramos y continuamos con la carga
-        	this.ksManager = null;
         }
 
     	LOGGER.info("Cargaremos el almacen de claves por defecto"); //$NON-NLS-1$
@@ -947,7 +952,6 @@ public final class SimpleAfirma implements PropertyChangeListener, WindowListene
 
     			LOGGER.info("Identificamos que es una invocacion por protocolo"); //$NON-NLS-1$
 
-    			LOGGER.info("Iniciamos la carga del almacen de claves por defecto en segundo plano"); //$NON-NLS-1$
     			ProtocolInvocationLauncher.initLoadKeyStoreTask();
 
     			LOGGER.info("URL de invocacion:\n" + args[0]); //$NON-NLS-1$
@@ -1002,26 +1006,38 @@ public final class SimpleAfirma implements PropertyChangeListener, WindowListene
 
 					JMulticardUtilities.configureJMulticard(enableJMulticard);
 
-					LOGGER.info("Se intenta una precarga temprana del almacen de Mozilla"); //$NON-NLS-1$
+					final AOKeyStore preloadStore = SimpleKeyStoreManager.getDefaultKeyStoreType();
+					if (AOKeyStore.SHARED_NSS.equals(preloadStore)
+							|| AOKeyStore.MOZ_UNI.equals(preloadStore)
+							|| AOKeyStore.MOZ_UNI_WITH_OS.equals(preloadStore)) {
+						LOGGER.info("Se intenta una precarga temprana del almacen NSS: " + preloadStore.getName()); //$NON-NLS-1$
 
-					// Hay un error raro en Java / NSS / SunPKCS11Provider que impide la
-					// inicializacion
-					// de NSS en puntos posteriores de la ejecucion del programa, donde devuelve
-					// siempre
-					// un CKR_DEVICE_ERROR (directamente desde NSS).
-					try {
-						final AOKeyStoreManager ksm = AOKeyStoreManagerFactory.getAOKeyStoreManager(
-								AOKeyStore.MOZ_UNI, // Store
-								null, // Lib
-								"AFIRMA-NSS-KEYSTORE", // Description //$NON-NLS-1$
-								null, // PasswordCallback
-								null // Parent
-								);
-						saf.setKeyStoreManager(ksm);
-					} catch (final Exception e1) {
-						LOGGER.severe(
-								"Ha fallado la precarga temprana de NSS, se intentara la carga concurrente normal: " //$NON-NLS-1$
-								+ e1);
+						// Hay un error raro en Java / NSS / SunPKCS11Provider que impide la
+						// inicializacion
+						// de NSS en puntos posteriores de la ejecucion del programa, donde devuelve
+						// siempre
+						// un CKR_DEVICE_ERROR (directamente desde NSS).
+						try {
+							final AOKeyStoreManager ksm = AOKeyStoreManagerFactory.getAOKeyStoreManager(
+									preloadStore, // Store
+									null, // Lib
+									"AFIRMA-NSS-KEYSTORE", // Description //$NON-NLS-1$
+									preloadStore.getStorePasswordCallback(null), // PasswordCallback
+									null // Parent
+									);
+							saf.setKeyStoreManager(ksm);
+						} catch (final AOCancelledOperationException e) {
+							LOGGER.info(
+									"El usuario cancelo la precarga temprana del almacen NSS '" //$NON-NLS-1$
+									+ preloadStore.getName() + "': " + e); //$NON-NLS-1$
+						} catch (final KeystoreAlternativeException | IOException e1) {
+							LOGGER.log(
+									Level.SEVERE,
+									"Ha fallado la precarga temprana del almacen NSS '" //$NON-NLS-1$
+									+ preloadStore.getName()
+									+ "', se intentara la carga concurrente normal", //$NON-NLS-1$
+									e1);
+						}
 					}
 				}
 
