@@ -33,10 +33,10 @@ public class AggregatedKeyStoreManager extends AOKeyStoreManager {
 
     static {
         try {
-            md = MessageDigest.getInstance("SHA1"); //$NON-NLS-1$
+            md = MessageDigest.getInstance("SHA256"); //$NON-NLS-1$
         } catch (final NoSuchAlgorithmException e) {
             LOGGER.warning(
-                    "No se ha podido instanciar el generador de huellas digitales SHA1, pueden aparecer duplicados en la lista de certificados: " + e //$NON-NLS-1$
+                    "No se ha podido instanciar el generador de huellas digitales SHA256, pueden aparecer duplicados en la lista de certificados: " + e //$NON-NLS-1$
             );
         }
     }
@@ -393,7 +393,7 @@ public class AggregatedKeyStoreManager extends AOKeyStoreManager {
         // Si tenemos las referencias cargadas, buscamos el alias en ellas y devolvemos
         // certificado del almacén correspondiente
         if (this.loadedReferences != null && this.loadedReferences.containsKey(alias)) {
-            return true;
+            return this.loadedReferences.get(alias).getKsm().isKeyEntry(alias);
         } else {
             LOGGER.warning("Se comprueba la existencia de una entrada del almacen sin haber cargado previamente el listado de referencias (getAliases), se buscara el alias en todos los almacenes"); //$NON-NLS-1$
         }
