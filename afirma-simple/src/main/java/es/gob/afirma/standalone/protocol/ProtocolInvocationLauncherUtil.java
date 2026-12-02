@@ -20,6 +20,7 @@ import org.json.JSONException;
 
 import es.gob.afirma.ciphers.ServerCipher;
 import es.gob.afirma.ciphers.ServerCipherFactory;
+import es.gob.afirma.core.AOCancelledOperationException;
 import es.gob.afirma.core.AOException;
 import es.gob.afirma.core.RuntimeConfigNeededException;
 import es.gob.afirma.core.misc.LoggerUtil;
@@ -246,15 +247,27 @@ final class ProtocolInvocationLauncherUtil {
 
 		// Comprobamos si se inicio la precarga de un almacen y si es el que necesitamos ahora
 		final LoadKeystoreTask loadKeystoreTask = ProtocolInvocationLauncher.getLoadKeyStoreTask();
-		if (loadKeystoreTask != null && loadKeystoreTask.getAOKeyStore().equals(aoks)) {
+		if (loadKeystoreTask != null && loadKeystoreTask.getAOKeyStore() != null && loadKeystoreTask.getAOKeyStore().equals(aoks)) {
 
 			// Esperamos a que termine de ejecutarse el hilo de carga si no se hizo ya
 			loadKeystoreTask.join();
 
-			// Si no se produjeron errores durante la carga, lo devolvemos
-			if (loadKeystoreTask.getException() == null) {
+			final Exception preloadEx = loadKeystoreTask.getException();
+			if (preloadEx instanceof AOCancelledOperationException) {
+				throw (AOCancelledOperationException) preloadEx;
+			}
+
+			// Si no se produjeron errores durante la carga y se obtuvo un gestor valido, lo devolvemos
+			if (preloadEx == null && loadKeystoreTask.getKeyStoreManager() != null) {
 				return loadKeystoreTask.getKeyStoreManager();
 			}
+
+			LOGGER.log(
+				Level.WARNING,
+				"La precarga en segundo plano del almacen '" + aoks.getName() //$NON-NLS-1$
+					+ "' no produjo un gestor valido; se reintentara de forma sincrona", //$NON-NLS-1$
+				preloadEx
+			);
 		}
 
 		final PasswordCallback pwc = aoks.getStorePasswordCallback(null);

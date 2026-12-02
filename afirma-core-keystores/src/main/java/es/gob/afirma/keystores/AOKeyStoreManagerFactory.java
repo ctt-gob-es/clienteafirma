@@ -521,34 +521,35 @@ public final class AOKeyStoreManagerFactory {
 		return ksmCapi;
     }
 
-    private static AggregatedKeyStoreManager getNssKeyStoreManager(final String KsmClassName,
+    private static AggregatedKeyStoreManager getNssKeyStoreManager(final AOKeyStore store,
+    		                                                       final String ksmClassName,
     		                                                       final PasswordCallback pssCallback,
     		                                                       final boolean forceReset,
     		                                                       final Object parentComponent) throws KeystoreAlternativeException,
                                                                                                         IOException {
     	final AggregatedKeyStoreManager ksmUni;
     	try {
-    		ksmUni = (AggregatedKeyStoreManager) Class.forName(KsmClassName).getConstructor().newInstance();
+    		ksmUni = (AggregatedKeyStoreManager) Class.forName(ksmClassName).getConstructor().newInstance();
     	}
-    	catch(final Exception e) {
+    	catch(final ReflectiveOperationException e) {
     		throw new KeystoreAlternativeException(
-				getAlternateKeyStoreType(AOKeyStore.MOZ_UNI),
-				"Error al obtener dinamicamente el almacen NSS: " + e, //$NON-NLS-1$
+				getAlternateKeyStoreType(store),
+				"Error al obtener dinamicamente el almacen NSS '" + store.getName() //$NON-NLS-1$
+					+ "' (" + ksmClassName + "): " + e, //$NON-NLS-1$ //$NON-NLS-2$
 				e,
                 KeyStoreErrorCode.Internal.LOADING_MOZILLA_KEYSTORE_ERROR
-
 			);
     	}
     	try {
     		// Proporcionamos el componente padre como parametro
-    		ksmUni.init(AOKeyStore.SHARED_NSS, null, pssCallback, new Object[] { parentComponent }, forceReset);
+    		ksmUni.init(store, null, pssCallback, new Object[] { parentComponent }, forceReset);
     	}
     	catch (final AOException e) {
     		throw new KeystoreAlternativeException(
-				getAlternateKeyStoreType(AOKeyStore.MOZ_UNI),
-				"Error al inicializar el almacen NSS: " + e, //$NON-NLS-1$
+				getAlternateKeyStoreType(store),
+				"Error al inicializar el almacen NSS '" + store.getName() + "': " + e, //$NON-NLS-1$ //$NON-NLS-2$
 				e,
-                KeyStoreErrorCode.Internal.LOADING_WINDOWS_KEYSTORE_ERROR
+                KeyStoreErrorCode.Internal.LOADING_MOZILLA_KEYSTORE_ERROR
 			);
     	}
     	return ksmUni;
@@ -559,6 +560,7 @@ public final class AOKeyStoreManagerFactory {
                                                                          final Object parentComponent) throws KeystoreAlternativeException,
                                                                                                               IOException {
     	return getNssKeyStoreManager(
+			AOKeyStore.SHARED_NSS,
 			"es.gob.afirma.keystores.mozilla.shared.SharedNssKeyStoreManager",  //$NON-NLS-1$
 			pssCallback,
 			forceReset,
@@ -566,42 +568,51 @@ public final class AOKeyStoreManagerFactory {
 		);
     }
 
-    private static AggregatedKeyStoreManager mozillaKeyStoreManager = null;
+    private static volatile AggregatedKeyStoreManager mozillaKeyStoreManager = null;
     private static AggregatedKeyStoreManager getMozillaUnifiedKeyStoreManager(final PasswordCallback pssCallback,
     		                                                                  final boolean forceReset,
                                                                               final Object parentComponent) throws KeystoreAlternativeException,
     		                                                                                                       IOException {
+    	if (forceReset) {
+    		mozillaKeyStoreManager = null;
+    	}
     	AggregatedKeyStoreManager ksm = mozillaKeyStoreManager;
     	if (ksm == null) {
     		ksm = getNssKeyStoreManager(
+    				AOKeyStore.MOZ_UNI,
     	    		"es.gob.afirma.keystores.mozilla.MozillaUnifiedKeyStoreManager",  //$NON-NLS-1$
     	    		pssCallback,
     	    		forceReset,
     	    		parentComponent
     			);
 
-    		if (!containsDnieJavaKeyStoreManager(ksm)) {
+    		if (ksm.getKeyStore() != null && !containsDnieJavaKeyStoreManager(ksm)) {
     			mozillaKeyStoreManager = ksm;
     		}
     	}
         return ksm;
     }
-    
+
+    private static volatile AggregatedKeyStoreManager mozillaWithOsKeyStoreManager = null;
     private static AggregatedKeyStoreManager getMozillaUnifiedWithOSKeyStoreManager(final PasswordCallback pssCallback,
             final boolean forceReset,
             final Object parentComponent) throws KeystoreAlternativeException,
                                                  IOException {
-		AggregatedKeyStoreManager ksm = mozillaKeyStoreManager;
+    	if (forceReset) {
+    		mozillaWithOsKeyStoreManager = null;
+    	}
+		AggregatedKeyStoreManager ksm = mozillaWithOsKeyStoreManager;
 		if (ksm == null) {
 			ksm = getNssKeyStoreManager(
-			"es.gob.afirma.keystores.mozilla.MozillaUnifiedWithOSKeyStoreManager",  //$NON-NLS-1$
-			pssCallback,
-			forceReset,
-			parentComponent
+				AOKeyStore.MOZ_UNI_WITH_OS,
+				"es.gob.afirma.keystores.mozilla.MozillaUnifiedWithOSKeyStoreManager",  //$NON-NLS-1$
+				pssCallback,
+				forceReset,
+				parentComponent
 			);
-			
-			if (!containsDnieJavaKeyStoreManager(ksm)) {
-				mozillaKeyStoreManager = ksm;
+
+			if (ksm.getKeyStore() != null && !containsDnieJavaKeyStoreManager(ksm)) {
+				mozillaWithOsKeyStoreManager = ksm;
 			}
 		}
 		return ksm;
