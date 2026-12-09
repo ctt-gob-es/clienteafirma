@@ -223,43 +223,55 @@ public class XAdESSignAnalyzer implements SignAnalyzer {
 			if (signaturePolicyIdentifierList != null && signaturePolicyIdentifierList.getLength() > 0) {
 				final Element signPolicyIdElement = (Element) signaturePolicyIdentifierList.item(0);
 				if (signPolicyIdElement != null) {
-					final String policyOID = signPolicyIdElement
-							.getElementsByTagNameNS(namespaceUri, XAdESConstants.TAG_IDENTIFIER).item(0).getTextContent().trim();
-
-					final Node descriptionElement = signPolicyIdElement.getElementsByTagNameNS(namespaceUri, XAdESConstants.TAG_DESCRIPTION).item(0);
-					String descriptionPolicy = ""; //$NON-NLS-1$
-					if (descriptionElement != null) {
-						descriptionPolicy = descriptionElement.getTextContent().trim();
+					final NodeList impliedPolicyList = signPolicyIdElement
+							.getElementsByTagNameNS(namespaceUri, "SignaturePolicyImplied"); //$NON-NLS-1$
+					if (impliedPolicyList.getLength() > 0) {
+						xadesSignDetails.setPolicy(new SignaturePolicy(null, null, true));
 					}
+					else {
+						final NodeList signaturePolicyIdList = signPolicyIdElement
+								.getElementsByTagNameNS(namespaceUri, "SignaturePolicyId"); //$NON-NLS-1$
+						if (signaturePolicyIdList.getLength() > 0) {
+							final Element signaturePolicyId = (Element) signaturePolicyIdList.item(0);
+							final String policyOID = signaturePolicyId
+									.getElementsByTagNameNS(namespaceUri, XAdESConstants.TAG_IDENTIFIER).item(0).getTextContent().trim();
 
-					if (SignDetails.POLICY_XADES_AGE_1_9.getPolicyIdentifier().equals(policyOID)) {
-						final SignaturePolicy signPolicy = new SignaturePolicy(
-								SimpleAfirmaMessages.getString("PreferencesPanel.73"), //$NON-NLS-1$
-								SignDetails.POLICY_XADES_AGE_1_9);
-						xadesSignDetails.setPolicy(signPolicy);
-					} else if (SignDetails.POLICY_XADES_AGE_1_8.getPolicyIdentifier().equals(policyOID)) {
-						final SignaturePolicy signPolicy = new SignaturePolicy(
-								SimpleAfirmaMessages.getString("PreferencesPanel.25"), //$NON-NLS-1$
-								SignDetails.POLICY_XADES_AGE_1_8);
-						xadesSignDetails.setPolicy(signPolicy);
-					} else {
-						final String signElementNS = signElement.getNamespaceURI();
-						final String digestValue = signPolicyIdElement
-								.getElementsByTagNameNS(signElementNS, XAdESConstants.TAG_DIGEST_VALUE).item(0).getTextContent().trim();
-						final String digestMethod = ((Element) signPolicyIdElement
-								.getElementsByTagNameNS(signElementNS, XAdESConstants.TAG_DIGEST_METHOD).item(0))
-										.getAttribute("Algorithm"); //$NON-NLS-1$
-						String spuri = ""; //$NON-NLS-1$
-						final NodeList spuriNodeList = signPolicyIdElement.getElementsByTagNameNS(namespaceUri, XAdESConstants.TAG_SPURI);
-						if (spuriNodeList.getLength() > 0) {
-							spuri = signPolicyIdElement.getElementsByTagNameNS(namespaceUri, XAdESConstants.TAG_SPURI)
-									.item(0).getTextContent().trim();
+							final Node descriptionElement = signaturePolicyId.getElementsByTagNameNS(namespaceUri, XAdESConstants.TAG_DESCRIPTION).item(0);
+							String descriptionPolicy = ""; //$NON-NLS-1$
+							if (descriptionElement != null) {
+								descriptionPolicy = descriptionElement.getTextContent().trim();
+							}
+
+							if (SignDetails.POLICY_XADES_AGE_1_9.getPolicyIdentifier().equals(policyOID)) {
+								final SignaturePolicy signPolicy = new SignaturePolicy(
+										SimpleAfirmaMessages.getString("PreferencesPanel.73"), //$NON-NLS-1$
+										SignDetails.POLICY_XADES_AGE_1_9);
+								xadesSignDetails.setPolicy(signPolicy);
+							} else if (SignDetails.POLICY_XADES_AGE_1_8.getPolicyIdentifier().equals(policyOID)) {
+								final SignaturePolicy signPolicy = new SignaturePolicy(
+										SimpleAfirmaMessages.getString("PreferencesPanel.25"), //$NON-NLS-1$
+										SignDetails.POLICY_XADES_AGE_1_8);
+								xadesSignDetails.setPolicy(signPolicy);
+							} else {
+								final String signElementNS = signElement.getNamespaceURI();
+								final String digestValue = signaturePolicyId
+										.getElementsByTagNameNS(signElementNS, XAdESConstants.TAG_DIGEST_VALUE).item(0).getTextContent().trim();
+								final String digestMethod = ((Element) signaturePolicyId
+										.getElementsByTagNameNS(signElementNS, XAdESConstants.TAG_DIGEST_METHOD).item(0))
+												.getAttribute("Algorithm"); //$NON-NLS-1$
+								String spuri = ""; //$NON-NLS-1$
+								final NodeList spuriNodeList = signaturePolicyId.getElementsByTagNameNS(namespaceUri, XAdESConstants.TAG_SPURI);
+								if (spuriNodeList.getLength() > 0) {
+									spuri = signaturePolicyId.getElementsByTagNameNS(namespaceUri, XAdESConstants.TAG_SPURI)
+											.item(0).getTextContent().trim();
+								}
+
+								final AdESPolicy policy = new AdESPolicy(policyOID, digestValue, digestMethod, spuri);
+
+								final SignaturePolicy signPolicy = new SignaturePolicy(descriptionPolicy, policy);
+								xadesSignDetails.setPolicy(signPolicy);
+							}
 						}
-
-						final AdESPolicy policy = new AdESPolicy(policyOID, digestValue, digestMethod, spuri);
-
-						final SignaturePolicy signPolicy = new SignaturePolicy(descriptionPolicy, policy);
-						xadesSignDetails.setPolicy(signPolicy);
 					}
 				}
 			}

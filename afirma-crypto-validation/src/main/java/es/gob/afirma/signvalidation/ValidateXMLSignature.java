@@ -98,6 +98,7 @@ public final class ValidateXMLSignature extends SignValider {
         				new KeyValueKeySelector(),
         				nl.item(i)
         				);
+				valContext.setProperty("org.jcp.xml.dsig.secureValidation", Boolean.TRUE);
 				valContext.setURIDereferencer(new CustomUriDereferencer());
 
         		final XMLSignature signature = Utils.getDOMFactory().unmarshalXMLSignature(valContext);
@@ -212,6 +213,7 @@ public final class ValidateXMLSignature extends SignValider {
 
 			try {
 				final DOMValidateContext valContext = new DOMValidateContext(new KeyValueKeySelector(), signElement);
+				valContext.setProperty("org.jcp.xml.dsig.secureValidation", Boolean.TRUE);
 				valContext.setURIDereferencer(new CustomUriDereferencer());
 
 				boolean noMatchData = false;

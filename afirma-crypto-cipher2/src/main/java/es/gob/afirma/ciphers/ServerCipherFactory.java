@@ -11,7 +11,7 @@ import org.json.JSONObject;
 public class ServerCipherFactory {
 
 	private static final String ALGORITHM_DES = "DES"; //$NON-NLS-1$
-	private static final String ALGORITHM_AES = "AES"; //$NON-NLS-1$
+	private static final String ALGORITHM_AES_GCM = "AES-GCM"; //$NON-NLS-1$
 
 	/**
 	 * Compone el objeto para el cifrado/descifrado de los datos del servidor intermedio.
@@ -28,7 +28,7 @@ public class ServerCipherFactory {
 
 		final String alg = json.getString("algo"); //$NON-NLS-1$
 
-		if (ALGORITHM_AES.equals(alg)) {
+		if (ALGORITHM_AES_GCM.equals(alg)) {
 			return new AesServerCipher(jsonString);
 		} else if (ALGORITHM_DES.equals(alg)) {
 			return new DesServerCipher(jsonString);

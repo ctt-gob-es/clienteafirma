@@ -23,7 +23,8 @@ public final class TestGetSignersStructure {
 		);
 		final AOXAdESSigner signerXades = new AOXAdESSigner();
 		final AOTreeModel arbol = signerXades.getSignersStructure(sign, true);
-		System.out.println(arbol);
+		Assert.assertTrue("Las cofirmas deben permanecer como nodos raiz", //$NON-NLS-1$
+				AOTreeModel.getChildCount(arbol.getRoot()) > 1);
 	}
 
 	/** Prueba de obtenci&oacute;n de estructura de firmantes de una contrafirma XAdES-A.

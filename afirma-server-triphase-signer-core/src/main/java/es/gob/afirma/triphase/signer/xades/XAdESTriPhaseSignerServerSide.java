@@ -38,6 +38,7 @@ import javax.xml.crypto.dsig.dom.DOMValidateContext;
 import javax.xml.crypto.dsig.keyinfo.KeyInfo;
 import javax.xml.parsers.ParserConfigurationException;
 
+import es.gob.afirma.signers.xml.dereference.CustomUriDereferencer;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.NamedNodeMap;
@@ -276,7 +277,7 @@ public final class XAdESTriPhaseSignerServerSide {
 		String xmlResult = new String(result, xmlEncoding);
 
 		// Recuperamos los signed info que se han firmado
-		final List<SignatureData> signatureDatas = XAdESTriPhaseSignerServerSide.getSignatureData(
+		final List<SignatureData> signatureDatas = getSignatureData(
 			result,
 			certChain[0].getPublicKey(),
 			previousSignaturesIds // Identificadores de firmas previas, para poder omitirlos
@@ -365,9 +366,14 @@ public final class XAdESTriPhaseSignerServerSide {
 
 			// Agregamos el signed info de la firma al listado
 			final XMLValidateContext valContext = new DOMValidateContext(new SimpleKeySelector(pk), currentNode);
+			valContext.setProperty("org.jcp.xml.dsig.secureValidation", Boolean.TRUE);
 			valContext.setProperty("javax.xml.crypto.dsig.cacheReference", Boolean.TRUE); //$NON-NLS-1$
+			valContext.setURIDereferencer(new CustomUriDereferencer());
+
 			final XMLSignature signature = Utils.getDOMFactory().unmarshalXMLSignature(valContext);
-			signature.validate(valContext);
+			if (!signature.validate(valContext)) {
+				throw new XmlPreSignException("Una de las firmas generadas no era valida"); //$NON-NLS-1$
+			}
 
 			byte[] signedInfo;
 			try (InputStream is = signature.getSignedInfo().getCanonicalizedData()) {

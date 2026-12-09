@@ -25,6 +25,8 @@ import java.security.KeyStoreException;
 import java.security.NoSuchAlgorithmException;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateException;
+import java.security.cert.CertificateFactory;
+import java.security.cert.X509Certificate;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -40,8 +42,9 @@ import es.gob.afirma.core.misc.LoggerUtil;
 import es.gob.afirma.keystores.mozilla.MozillaProfile;
 import es.gob.afirma.standalone.DesktopUtil;
 import es.gob.afirma.standalone.SimpleAfirmaMessages;
+import es.gob.afirma.standalone.configurator.common.CertUtil;
+import es.gob.afirma.standalone.configurator.common.CertUtil.CertPack;
 import es.gob.afirma.standalone.configurator.common.ConfiguratorUtil;
-import es.gob.afirma.standalone.ui.restoreconfig.CertUtil.CertPack;
 
 /**
  * Clase que contiene la l&oacute;gica para realizar las tareas de restauraci&oacute;n
@@ -533,7 +536,14 @@ final class RestoreConfigWindows implements RestoreConfig {
 			configPanel.appendMessage(SimpleAfirmaMessages.getString("RestoreConfig.5")); //$NON-NLS-1$
 			CertPack certPack;
 			try {
-				certPack = CertUtil.getCertPackForLocalhostSsl(ConfiguratorUtil.CERT_ALIAS, KS_PASSWORD);
+				certPack = CertUtil.getCertPackForHostSsl(
+					ConfiguratorUtil.CERT_ALIAS,
+					KS_PASSWORD,
+					"127.0.0.1", //$NON-NLS-1$
+					"127.0.0.1", //$NON-NLS-1$
+					new String[0],
+					CertUtil.ROOT_CERTIFICATE_PRINCIPAL
+				);
 				sslRoot = new CertificateFile(certPack.getCaCertificate());
 			}
 			catch (final GeneralSecurityException e) {
@@ -608,7 +618,7 @@ final class RestoreConfigWindows implements RestoreConfig {
 		else {
 			configPanel.appendMessage(SimpleAfirmaMessages.getString("RestoreConfig.14")); //$NON-NLS-1$
 			final File sslRootFile = new File(installDir, CA_CERTIFICATE_FILENAME);
-			sslRoot = new CertificateFile(CertUtil.loadCertificate(sslRootFile));
+			sslRoot = new CertificateFile(loadCertificate(sslRootFile));
 			sslRoot.setFile(sslRootFile);
 		}
 
@@ -629,10 +639,19 @@ final class RestoreConfigWindows implements RestoreConfig {
 	private static CertificateFile loadRootCertificate(final File caDir) throws IOException {
 
 		final File caFile = new File(caDir, CA_CERTIFICATE_FILENAME);
-		final CertificateFile certFile = new CertificateFile(CertUtil.loadCertificate(caFile));
+		final CertificateFile certFile = new CertificateFile(loadCertificate(caFile));
 		certFile.setFile(caFile);
 
 		return certFile;
+	}
+
+	private static X509Certificate loadCertificate(final File certFile) throws IOException {
+		try (InputStream is = new FileInputStream(certFile)) {
+			return (X509Certificate) CertificateFactory.getInstance("X.509").generateCertificate(is); //$NON-NLS-1$
+		}
+		catch (final Exception e) {
+			throw new IOException("No se pudo cargar el certificado", e); //$NON-NLS-1$
+		}
 	}
 
 	/** Elimina los ficheros de certificado ra&iacute;z y almac&eacute;n SSL del disco

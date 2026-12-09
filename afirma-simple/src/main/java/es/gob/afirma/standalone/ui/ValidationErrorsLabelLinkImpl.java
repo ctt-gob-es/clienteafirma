@@ -10,6 +10,8 @@
 package es.gob.afirma.standalone.ui;
 
 import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import es.gob.afirma.signvalidation.SignValidity;
 
@@ -29,8 +31,13 @@ public final class ValidationErrorsLabelLinkImpl implements LabelLinkListener{
 
 	@Override
 	public void openLink() {
-		final ValidationInfoDialog validationDialog = new ValidationInfoDialog(null, this.signData, this.generalValidation);
-    	validationDialog.setVisible(true);
+		try {
+			final ValidationInfoDialog validationDialog = new ValidationInfoDialog(null, this.signData, this.generalValidation);
+			validationDialog.setVisible(true);
+		}
+		catch (final Exception e) {
+			Logger.getLogger("es.gob.afirma").log(Level.WARNING, "No se pudo mostrar la informacion de la firma", e);
+		}
 	}
 
 }

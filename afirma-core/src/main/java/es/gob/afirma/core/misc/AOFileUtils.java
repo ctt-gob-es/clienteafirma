@@ -67,8 +67,7 @@ public final class AOFileUtils {
 		) {
 			fos.write(data);
 			fos.flush();
-			fos.close();
-		}
+        }
 		return tempFile;
 	}
 
@@ -149,7 +148,7 @@ public final class AOFileUtils {
 						log(e);
 					}
 					private void log(final Exception e) {
-						LOGGER.fine("El documento no es un XML: " + e); //$NON-NLS-1$
+						LOGGER.fine("El documento no es un XML valido: " + e); //$NON-NLS-1$
 					}
 				}
 			);
@@ -161,19 +160,24 @@ public final class AOFileUtils {
     	return true;
     }
 
-
 	/**
 	 * Establece permisos de lectura y escritura de un fichero para todos los usuarios.
 	 * No lanza error en ning&uacute;n caso.
 	 * @param file Fichero del que establecer los permisos.
 	 */
-	public static void setAllPermissions(final File file) {
+	public static void setPermissions(final File file, boolean read, boolean write, boolean execute) {
 
 		// Hacemos un establecimiento basico de permisos
 		try {
-			file.setReadable(true, false);
-			file.setWritable(true, false);
-			file.setExecutable(true, false);
+			if (read) {
+				file.setReadable(true, false);
+			}
+			if (write) {
+				file.setWritable(true, false);
+			}
+			if (execute) {
+				file.setExecutable(true, false);
+			}
 		}
 		catch (final Exception e) {
 			LOGGER.log(Level.WARNING,
@@ -190,6 +194,27 @@ public final class AOFileUtils {
 				final List<AclEntry> aclList = acl.getAcl();
 				final List<AclEntry> newAclList = new ArrayList<>();
 
+				List<AclEntryPermission> permissions = new ArrayList<>();
+				if (read) {
+					permissions.add(AclEntryPermission.READ_NAMED_ATTRS);
+					permissions.add(AclEntryPermission.READ_ATTRIBUTES);
+					permissions.add(AclEntryPermission.READ_DATA);
+					permissions.add(AclEntryPermission.EXECUTE);
+					permissions.add(AclEntryPermission.SYNCHRONIZE);
+				}
+				if (write) {
+					permissions.add(AclEntryPermission.WRITE_NAMED_ATTRS);
+					permissions.add(AclEntryPermission.WRITE_ATTRIBUTES);
+					permissions.add(AclEntryPermission.DELETE);
+					permissions.add(AclEntryPermission.WRITE_DATA);
+					permissions.add(AclEntryPermission.READ_ACL);
+					permissions.add(AclEntryPermission.APPEND_DATA);
+				}
+				if (execute) {
+					permissions.add(AclEntryPermission.EXECUTE);
+					permissions.add(AclEntryPermission.SYNCHRONIZE);
+				}
+
 				for (final AclEntry entry : aclList) {
 					final UserPrincipal principal = entry.principal();
 					final AclEntry newEntry = AclEntry.newBuilder()
@@ -198,20 +223,7 @@ public final class AOFileUtils {
 							.setFlags(
 									AclEntryFlag.DIRECTORY_INHERIT,
 									AclEntryFlag.FILE_INHERIT)
-							.setPermissions(
-									AclEntryPermission.WRITE_NAMED_ATTRS,
-									AclEntryPermission.WRITE_ATTRIBUTES,
-									AclEntryPermission.DELETE,
-									AclEntryPermission.WRITE_DATA,
-									AclEntryPermission.READ_ACL,
-									AclEntryPermission.APPEND_DATA,
-									AclEntryPermission.READ_ATTRIBUTES,
-									AclEntryPermission.READ_DATA,
-									AclEntryPermission.EXECUTE,
-									AclEntryPermission.SYNCHRONIZE,
-									AclEntryPermission.READ_NAMED_ATTRS,
-									AclEntryPermission.DELETE,
-									AclEntryPermission.DELETE_CHILD)
+							.setPermissions(permissions.toArray(new AclEntryPermission[0]))
 							.build();
 					newAclList.add(newEntry);
 				}
@@ -220,31 +232,46 @@ public final class AOFileUtils {
 			catch (final Exception e) {
 				LOGGER.log(Level.WARNING,
 						"No se ha podido establecer la ACL del archivo " //$NON-NLS-1$
-						+ LoggerUtil.getCleanUserHomePath(file.getAbsolutePath()), e);
+								+ LoggerUtil.getCleanUserHomePath(file.getAbsolutePath()), e);
 			}
 		}
 
 		// Si se soporta POSIX, establecemos los permisos con el
 		if (isPosixSupported()) {
 			final Set<PosixFilePermission> perms = new HashSet<>();
-			perms.add(PosixFilePermission.OWNER_READ);
-			perms.add(PosixFilePermission.GROUP_READ);
-			perms.add(PosixFilePermission.OTHERS_READ);
-			perms.add(PosixFilePermission.OWNER_WRITE);
-			perms.add(PosixFilePermission.GROUP_WRITE);
-			perms.add(PosixFilePermission.OTHERS_WRITE);
-			perms.add(PosixFilePermission.OWNER_EXECUTE);
-			perms.add(PosixFilePermission.GROUP_EXECUTE);
-			perms.add(PosixFilePermission.OTHERS_EXECUTE);
+			if (read) {
+				perms.add(PosixFilePermission.OWNER_READ);
+				perms.add(PosixFilePermission.GROUP_READ);
+				perms.add(PosixFilePermission.OTHERS_READ);
+			}
+			if (write) {
+				perms.add(PosixFilePermission.OWNER_WRITE);
+				perms.add(PosixFilePermission.GROUP_WRITE);
+				perms.add(PosixFilePermission.OTHERS_WRITE);
+			}
+			if (execute) {
+				perms.add(PosixFilePermission.OWNER_EXECUTE);
+				perms.add(PosixFilePermission.GROUP_EXECUTE);
+				perms.add(PosixFilePermission.OTHERS_EXECUTE);
+			}
 			try {
 				Files.setPosixFilePermissions(file.toPath(), perms);
 			}
 			catch (final Exception e) {
 				LOGGER.log(Level.WARNING,
 						"No se han podido dar permisos posix sobre el archivo " //$NON-NLS-1$
-						+ LoggerUtil.getCleanUserHomePath(file.getAbsolutePath()), e);
+								+ LoggerUtil.getCleanUserHomePath(file.getAbsolutePath()), e);
 			}
 		}
+	}
+
+	/**
+	 * Establece permisos de lectura y escritura de un fichero para todos los usuarios.
+	 * No lanza error en ning&uacute;n caso.
+	 * @param file Fichero del que establecer los permisos.
+	 */
+	public static void setAllPermissions(final File file) {
+		setPermissions(file, true, true, true);
 	}
 
 	/**

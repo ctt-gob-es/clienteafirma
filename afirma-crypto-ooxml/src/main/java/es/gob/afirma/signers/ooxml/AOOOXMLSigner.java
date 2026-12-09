@@ -18,12 +18,10 @@ import java.util.List;
 import java.util.Properties;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import java.util.zip.ZipEntry;
 
 import es.gob.afirma.core.AOException;
 import es.gob.afirma.core.AOFormatFileException;
 import es.gob.afirma.core.AOInvalidSignatureFormatException;
-import es.gob.afirma.core.misc.MimeHelper;
 import es.gob.afirma.core.misc.OfficeAnalizer;
 import es.gob.afirma.core.signers.AOSignConstants;
 import es.gob.afirma.core.signers.AOSignInfo;
@@ -46,7 +44,7 @@ public final class AOOOXMLSigner implements AOSigner {
     private static final String EXTENSION_PPSX = ".ppsx"; //$NON-NLS-1$
     private static final String EXTENSION_OOXML = ".ooxml"; //$NON-NLS-1$
 
-    private static final int THRESHOLD_FILE_SIZE = 1000000000; // 1 GB
+    private static final int THRESHOLD_FILE_SIZE = 100000000; // 100 MB
 
     // Instalamos el proveedor de Apache. Esto es necesario para evitar problemas con los saltos de linea
     // de los Base 64
@@ -90,47 +88,6 @@ public final class AOOOXMLSigner implements AOSigner {
 
         // Devolvemos el propio OOXML firmado.
         return sign;
-    }
-
-    /** Comprueba que unos datos se adecuen a la estructura b&aacute;sica de un
-     * documento OOXML.
-     * @param data Datos que deseamos analizar.
-     * @return {@code true} si el documento es un OOXML, {@code false} en caso
-     *         de no ser un OOXML o de no poder .
-     * @throws IOException Cuando hay problemas en el tratamiento de los datos. */
-    private static boolean isOOXMLFile(final byte[] data) throws IOException {
-
-    	// Si no es un ZIP, no se trata de un OOXML
-    	if (!isZipData(data)) {
-    		return false;
-    	}
-
-    	boolean result = true;
-    	try {
-
-    		final List<ZipEntry> entryList = OOXMLUtil.getEntryList(data);
-    		if (!OOXMLUtil.hasEntry(entryList, "[Content_Types].xml") //$NON-NLS-1$
-    			|| !OOXMLUtil.hasEntry(entryList, "_rels/.rels") && !OOXMLUtil.hasEntry(entryList, "_rels\\.rels") //$NON-NLS-1$ //$NON-NLS-2$
-    			|| !OOXMLUtil.hasEntry(entryList, "docProps/app.xml") && !OOXMLUtil.hasEntry(entryList, "docProps\\app.xml") //$NON-NLS-1$ //$NON-NLS-2$
-    			|| !OOXMLUtil.hasEntry(entryList, "docProps/core.xml") && !OOXMLUtil.hasEntry(entryList, "docProps\\core.xml")) { //$NON-NLS-1$ //$NON-NLS-2$
-    			result = false;
-    		}
-    	}
-    	catch (final Exception e) {
-    		result = false;
-    	}
-
-        return result;
-    }
-
-    /**
-     * Comprueba si unos datos tienen formato ZIP.
-     * @param data Datos a comprobar.
-     * @return {@code true} si los datos son un ZIP, {@code false} en caso contrario.
-     * @throws IOException Cuando no se pueden analizar los datos.
-     */
-    private static boolean isZipData(final byte[] data) throws IOException {
-    	return new MimeHelper(data).isZipData();
     }
 
     /** { {@inheritDoc} */
@@ -249,7 +206,7 @@ public final class AOOOXMLSigner implements AOSigner {
             return false;
         }
         try {
-        	return isOOXMLFile(sign) && OOXMLUtil.countOOXMLSignatures(sign) > 0;
+        	return OfficeAnalizer.isOOXMLDocument(sign) && OOXMLUtil.countOOXMLSignatures(sign) > 0;
         }
         catch(final Exception e) {
         	return false;
@@ -265,12 +222,7 @@ public final class AOOOXMLSigner implements AOSigner {
             LOGGER.warning("Se han introducido datos nulos para su comprobacion"); //$NON-NLS-1$
             return false;
         }
-        try {
-        	return isOOXMLFile(data);
-        }
-        catch(final Exception e) {
-        	return false;
-        }
+        return OfficeAnalizer.isOOXMLDocument(data);
     }
 
     /** Agrega una firma electr&oacute;nica a un documento OOXML.

@@ -733,16 +733,18 @@ final class SignPanelSignTask extends SwingWorker<Void, Void> {
 			filters,
 			mandatoryCertificate
 			);
-    	dialog.show();
+    	String selectedCertificateAlias = dialog.show();
 
-    	final CertificateContext context = dialog.getSelectedCertificateContext();
+		PrivateKeyEntry pke;
+		try {
+			pke = (PrivateKeyEntry) dialog.getKeyEntry(selectedCertificateAlias);
+		}
+		catch (final Exception e) {
+			throw new UnrecoverableEntryException("No se ha podido recuperar la clave privada del certificado seleccionado: " + e); //$NON-NLS-1$
+		}
 
-    	// Obtenemos el almacen del certificado seleccionado (que puede no ser el mismo
-    	// que se indico originalmente por haberlo cambiado desde el dialogo de seleccion)
-    	final KeyStoreManager currentKsm = context.getKeyStoreManager();
-    	currentKsm.setParentComponent(this.parent);
+		return pke;
 
-    	return currentKsm.getKeyEntry(context.getAlias());
 	}
 
 	/**

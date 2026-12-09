@@ -261,10 +261,10 @@ public class ProxyPanelHandler {
 		catch (final Exception e) {
 			pwd = null;
 			LOGGER.warning("No se pudo descifrar la contrasena del proxy. Se omitira la contrasena: " + e); //$NON-NLS-1$
-			JOptionPane.showMessageDialog(this.view, SimpleAfirmaMessages.getString("ProxyDialog.18")); //$NON-NLS-1$);
-			// Eliminamos la contrasena mal cifrada de las preferencias
-			// Si no la eliminamos, el dialogo de error persistiria aunque tuviesemos sin marcar
-			// la casilla de "Usar proxy", obligandonos a establecer una solo para evitar el error
+		}
+
+		// Si habia una contrasena configurada, pero no se pudo descifrar, la eliminamos de la configuracion
+		if (pwd == null && cipheredPwd != null && !cipheredPwd.trim().isEmpty()) {
 			PreferencesManager.remove(
 				PreferencesManager.PREFERENCE_GENERAL_PROXY_PASSWORD
 			);

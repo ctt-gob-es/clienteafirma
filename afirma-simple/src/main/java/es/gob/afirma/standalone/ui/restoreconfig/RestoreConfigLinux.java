@@ -27,8 +27,9 @@ import es.gob.afirma.core.misc.BoundedBufferedReader;
 import es.gob.afirma.core.misc.LoggerUtil;
 import es.gob.afirma.keystores.mozilla.MozillaProfile;
 import es.gob.afirma.standalone.SimpleAfirmaMessages;
+import es.gob.afirma.standalone.configurator.common.CertUtil;
+import es.gob.afirma.standalone.configurator.common.CertUtil.CertPack;
 import es.gob.afirma.standalone.configurator.common.ConfiguratorUtil;
-import es.gob.afirma.standalone.ui.restoreconfig.CertUtil.CertPack;
 
 /**
  * Clase que contiene la l&oacute;gica para realizar las tareas de restauraci&oacute;n
@@ -119,7 +120,14 @@ final class RestoreConfigLinux implements RestoreConfig {
 
 			CertPack certPack;
 			try {
-				certPack = CertUtil.getCertPackForLocalhostSsl(ConfiguratorUtil.CERT_ALIAS, KS_PASSWORD);
+				certPack = CertUtil.getCertPackForHostSsl(
+					ConfiguratorUtil.CERT_ALIAS,
+					KS_PASSWORD,
+					"127.0.0.1", //$NON-NLS-1$
+					"127.0.0.1", //$NON-NLS-1$
+					new String[0],
+					CertUtil.ROOT_CERTIFICATE_PRINCIPAL
+				);
 			} catch (final Exception e) {
 				configPanel.appendMessage(SimpleAfirmaMessages.getString("RestoreConfigLinux.2")); //$NON-NLS-1$
 				LOGGER.log(Level.SEVERE, "Error al generar los certificados SSL", e); //$NON-NLS-1$

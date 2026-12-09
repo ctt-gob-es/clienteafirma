@@ -95,7 +95,7 @@ public class SignDetailsFormatter {
 			result += parseSignersTree((AOTreeNode) signersTree.getRoot());
 			result += "</ul></p></div>"; //$NON-NLS-1$
 		}
-		signerIndex = new Integer(1);
+		signerIndex = Integer.valueOf(1);
 		final String generalValidationDesc = generalValidation.get(0).validityTypeToString();
 		result += "<p><b>" + SimpleAfirmaMessages.getString("ValidationInfoDialog.50") + "</b>: " + generalValidationDesc + "</p>";  //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
 		boolean isULAdded = false;
@@ -204,7 +204,9 @@ public class SignDetailsFormatter {
 			if (detail.getPolicy() != null) {
 				result += "<div><p><b>" + SimpleAfirmaMessages.getString("ValidationInfoDialog.56") + ": </b>" ; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
 
-				if (AOFacturaESigner.POLICY_FACTURAE_30.getPolicyIdentifier().equals(detail.getPolicy().getPolicy().getPolicyIdentifier())
+				if (detail.getPolicy().isImplied()) {
+					result += SimpleAfirmaMessages.getString("ValidationInfoDialog.71") + "</p>"; //$NON-NLS-1$ //$NON-NLS-2$
+				} else if (AOFacturaESigner.POLICY_FACTURAE_30.getPolicyIdentifier().equals(detail.getPolicy().getPolicy().getPolicyIdentifier())
 					|| AOFacturaESigner.POLICY_FACTURAE_31.getPolicyIdentifier().equals(detail.getPolicy().getPolicy().getPolicyIdentifier())
 					|| SignDetails.POLICY_XADES_AGE_1_9.getPolicyIdentifier().equals(detail.getPolicy().getPolicy().getPolicyIdentifier())
 					|| SignDetails.POLICY_XADES_AGE_1_8.getPolicyIdentifier().equals(detail.getPolicy().getPolicy().getPolicyIdentifier())

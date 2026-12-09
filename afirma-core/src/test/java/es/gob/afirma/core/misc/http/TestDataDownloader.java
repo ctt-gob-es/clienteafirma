@@ -98,7 +98,7 @@ public final class TestDataDownloader {
 	@Ignore
 	public void testDataDownloaderInvalidUrl() throws Exception {
 		final byte[] data = UrlHttpManagerFactory.getInstalledManager().readUrl(
-			"http://dasdasdasd.asd?kaka=caca", //$NON-NLS-1$
+			"http://dasdasdasd.asd?param=value", //$NON-NLS-1$
 			UrlHttpMethod.POST
 		);
 		System.out.println(new String(data));

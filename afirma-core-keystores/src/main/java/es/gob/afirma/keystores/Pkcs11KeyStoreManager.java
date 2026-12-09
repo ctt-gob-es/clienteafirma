@@ -3,11 +3,13 @@ package es.gob.afirma.keystores;
 import es.gob.afirma.core.AOCancelledOperationException;
 import es.gob.afirma.core.misc.AOUtil;
 import es.gob.afirma.keystores.callbacks.UIPasswordCallback;
+import sun.security.pkcs11.SunPKCS11;
 
 import javax.security.auth.callback.PasswordCallback;
 import java.io.*;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.nio.file.Files;
 import java.security.KeyStore;
 import java.security.NoSuchAlgorithmException;
 import java.security.Provider;
@@ -184,16 +186,14 @@ public class Pkcs11KeyStoreManager extends AOKeyStoreManager {
             IllegalAccessException,
             IllegalArgumentException,
             InvocationTargetException {
+
+        // Se agrega a la configuracion el prefijo "--" para que el proveedor la cargue directamente
+        // en lugar de interpretarla como un nombre de fichero
+        String config = "--" + new String(p11NSSConfigFileContents); //$NON-NLS-1$
+
         final Provider p = Security.getProvider("SunPKCS11"); //$NON-NLS-1$
-        final File f = File.createTempFile("pkcs11_", ".cfg");  //$NON-NLS-1$//$NON-NLS-2$
-        try (
-                final OutputStream fos = new FileOutputStream(f);
-        ) {
-            fos.write(p11NSSConfigFileContents);
-        }
         final Method configureMethod = Provider.class.getMethod("configure", String.class); //$NON-NLS-1$
-        final Provider configuredProvider = (Provider) configureMethod.invoke(p, f.getAbsolutePath());
-        f.deleteOnExit();
+        final Provider configuredProvider = (Provider) configureMethod.invoke(p, config);
         Security.addProvider(configuredProvider);
         return configuredProvider;
     }

@@ -1,6 +1,10 @@
 package es.gob.afirma.core.misc;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import org.junit.Assert;
 import org.junit.Test;
@@ -52,6 +56,34 @@ public final class TestOfficeMIMEDetection {
 		}
 		final String mime = new MimeHelper(file).getMimeType();
 		Assert.assertEquals("El MIME-Type obtenido no es correcto para el fichero Word: " + mime, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", mime); //$NON-NLS-1$ //$NON-NLS-2$
+		Assert.assertTrue("El documento Word OOXML no se ha reconocido como tal", OfficeAnalizer.isOOXMLDocument(file)); //$NON-NLS-1$
+	}
+
+	/** Comprueba el rechazo de entradas que no son documentos OOXML. */
+	@SuppressWarnings("static-method")
+	@Test
+	public void testInvalidOoxmlDocumentStructure() {
+		Assert.assertFalse(OfficeAnalizer.isOOXMLDocument(null));
+		Assert.assertFalse(OfficeAnalizer.isOOXMLDocument(new byte[0]));
+		Assert.assertFalse(OfficeAnalizer.isOOXMLDocument(new byte[] { 1, 2, 3 }));
+	}
+
+	/** Comprueba la compatibilidad con nombres de entrada que usan barras invertidas. */
+	@SuppressWarnings("static-method")
+	@Test
+	public void testOoxmlDocumentWithBackslashEntryPaths() throws IOException {
+		final ByteArrayOutputStream zipData = new ByteArrayOutputStream();
+		try (final ZipOutputStream zip = new ZipOutputStream(zipData)) {
+			zip.putNextEntry(new ZipEntry("[Content_Types].xml")); //$NON-NLS-1$
+			zip.closeEntry();
+			zip.putNextEntry(new ZipEntry("_rels\\.rels")); //$NON-NLS-1$
+			zip.closeEntry();
+			zip.putNextEntry(new ZipEntry("docProps\\app.xml")); //$NON-NLS-1$
+			zip.closeEntry();
+			zip.putNextEntry(new ZipEntry("docProps\\core.xml")); //$NON-NLS-1$
+			zip.closeEntry();
+		}
+		Assert.assertTrue(OfficeAnalizer.isOOXMLDocument(zipData.toByteArray()));
 	}
 
 	/** Prueba la detecci&oacute;n de documentos PowerPoint.

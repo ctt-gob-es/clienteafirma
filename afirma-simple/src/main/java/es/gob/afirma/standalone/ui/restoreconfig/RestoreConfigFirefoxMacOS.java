@@ -10,13 +10,13 @@
 package es.gob.afirma.standalone.ui.restoreconfig;
 
 import es.gob.afirma.core.misc.LoggerUtil;
-import es.gob.afirma.core.misc.Platform;
 import es.gob.afirma.keystores.mozilla.MozillaProfile;
 import es.gob.afirma.keystores.mozilla.ProfilesIni;
 import es.gob.afirma.standalone.SimpleAfirmaMessages;
 import es.gob.afirma.standalone.configurator.common.ConfiguratorUtil;
+import es.gob.afirma.standalone.configurator.common.FirefoxCertUtil;
+import es.gob.afirma.standalone.configurator.common.UnixUtils;
 import es.gob.afirma.standalone.so.macos.ShellScript;
-import es.gob.afirma.standalone.so.macos.UnixUtils;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
@@ -25,12 +25,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
 
 
 /**
- * Restaurador de la instalaci&oacute;n de la integraci&oacute;n de la aplicaci&oacute;n con Firefox. */
+ * Restaurador de la instalaci&oacute;n de la integraci&oacute;n de la aplicaci&oacute;n con Firefox.
+ */
 final class RestoreConfigFirefoxMacOS {
 
 	private static final Logger LOGGER = Logger.getLogger("es.gob.afirma"); //$NON-NLS-1$
@@ -42,13 +41,6 @@ final class RestoreConfigFirefoxMacOS {
 
 	static final String COMMAND_EXPORT_PATH = "export PATH=$PATH:";//$NON-NLS-1$
 	static final String COMMAND_EXPORT_LIBRARY_LD = "export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:";//$NON-NLS-1$
-
-	private static final String CERTUTIL_EXE = "certutil"; //$NON-NLS-1$;
-	private static final String DIR_CERTUTIL_X64 = "certutil-x64"; //$NON-NLS-1$
-	private static final String DIR_CERTUTIL_ARM64 = "certutil-arm64"; //$NON-NLS-1$
-	private static final String RESOURCE_CERTUTIL_X64 = "/osx/certutil.osx.x64.zip"; //$NON-NLS-1$
-	private static final String RESOURCE_CERTUTIL_ARM64 = "/osx/certutil.osx.arm64.zip"; //$NON-NLS-1$
-	private static final String SYSTEM_ARM64_CHECK = "hw.optional.arm64"; //$NON-NLS-1$
 
 	// --------------
 	// -- Propiedades usadas para configurar FireFox para que confie en los certificados del Llavero
@@ -192,61 +184,16 @@ final class RestoreConfigFirefoxMacOS {
 	 */
 	String prepareCertUtil(final File appDir) throws IOException {
 
-		final boolean arm64 = getCertUtilMachineType() == Platform.MACHINE.ARM64;
-		final String certUtilDirName = arm64 ? DIR_CERTUTIL_ARM64 : DIR_CERTUTIL_X64;
-		final String certUtilResource = arm64 ? RESOURCE_CERTUTIL_ARM64 : RESOURCE_CERTUTIL_X64;
-		final File certUtilDir = new File(appDir, certUtilDirName);
-		final File certutilFile = new File(certUtilDir, CERTUTIL_EXE);
-
-		// Copiamos la version interna de certutil al directorio (incluso si ya existia)
-		copyCertUtils(certutilFile, certUtilResource, appDir);
+		final File certutilFile = FirefoxCertUtil.prepareMacOSCertUtil(appDir);
 
 		// Comprobamos que el ejecutable exista y tenga permisos de ejecucion
 		checkCertutilExe(certutilFile);
 
 		// Agregamos al PATH la ruta del directorio de certutil para que no haya problemas de dependencias
-		addCertUtilDirInPath(certUtilDir.getAbsolutePath());
+		addCertUtilDirInPath(certutilFile.getParentFile().getAbsolutePath());
 
 		// Devolvemos la ruta escapada
 		return certutilFile.getAbsolutePath();
-	}
-
-	/**
-	 * Identifica la arquitectura del sistema y, si no es posible, la de la JVM.
-	 * @return Arquitectura para la que debe ejecutarse CertUtil.
-	 */
-	private static Platform.MACHINE getCertUtilMachineType() {
-
-		try {
-			final Process process = new ProcessBuilder(
-					"/usr/sbin/sysctl", "-n", SYSTEM_ARM64_CHECK).redirectErrorStream(true).start(); //$NON-NLS-1$ //$NON-NLS-2$
-			try (final BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
-				final String result = reader.readLine();
-				if (process.waitFor() == 0) {
-					if ("1".equals(result)) { //$NON-NLS-1$
-						return Platform.MACHINE.ARM64;
-					}
-					if ("0".equals(result)) { //$NON-NLS-1$
-						return Platform.MACHINE.AMD64;
-					}
-				}
-			}
-		}
-		catch (final IOException e) {
-			LOGGER.warning("No se pudo consultar la arquitectura del sistema: " + e); //$NON-NLS-1$
-		}
-		catch (final InterruptedException e) {
-			Thread.currentThread().interrupt();
-			LOGGER.warning("Se interrumpio la consulta de la arquitectura del sistema: " + e); //$NON-NLS-1$
-		}
-
-		final Platform.MACHINE javaMachineType = Platform.getMachineType();
-		if (javaMachineType == Platform.MACHINE.AMD64 || javaMachineType == Platform.MACHINE.ARM64) {
-			return javaMachineType;
-		}
-
-		LOGGER.warning("No se pudo determinar la arquitectura; se utilizara CertUtil ARM64"); //$NON-NLS-1$
-		return Platform.MACHINE.ARM64;
 	}
 
 	/**
@@ -261,7 +208,7 @@ final class RestoreConfigFirefoxMacOS {
 		}
 
 		if (!certutilFile.canExecute()) {
-			UnixUtils.addExexPermissionsToAllFilesOnDirectory(certutilFile.getParentFile());
+			UnixUtils.addAllOwnerPermissionsToFile(certutilFile);
 		}
 
 		if (!certutilFile.canExecute()) {
@@ -281,78 +228,6 @@ final class RestoreConfigFirefoxMacOS {
 		final String exportLibraryPath = COMMAND_EXPORT_LIBRARY_LD + escapedCertUtilDirPath;
 		RestoreConfigMacOSXUtils.writeScriptFile(this.scriptFile, exportLibraryPath, true);
 	}
-
-	 /**
-	  * Descomprime y copia los ficheros de configuraci&oacute;n de certutil.
-	  * @param certUtilDir Directorio al que descomprimir las herramientas de configuraci&oacute;n.
-	  * @throws IOException Cuando ocurre un error al descomprimir o copiar.
-	  */
-	 private static void copyCertUtils(final File certUtilFile, final String resourcePath, final File appDir) throws IOException {
-
-		 if (!certUtilFile.isFile()) {
-			 uncompressInternalZip(resourcePath, appDir);
-			 UnixUtils.addExexPermissionsToAllFilesOnDirectory(certUtilFile.getParentFile());
-		 }
-	 }
-
-	 /**
-	  * Descomprime un fichero ZIP de recurso al disco.
-	  * @param zipResourcePath Ruta del recurso ZIP.
-	  * @param outDir Directorio local en el que descomprimir.
-	  * @throws IOException Cuando ocurre un error al descomprimir.
-	  **/
-	 private static void uncompressInternalZip(final String zipResourcePath, final File outDir) throws IOException {
-		 int n;
-		 ZipEntry entry;
-		 final byte[] buffer = new byte[1024];
-		 try (final ZipInputStream zipIs = new ZipInputStream(
-				 RestoreConfigFirefoxMacOS.class.getResourceAsStream(zipResourcePath));) {
-
-			 while ((entry = zipIs.getNextEntry()) != null) {
-				 final File outFile = new File(outDir, entry.getName()).getCanonicalFile();
-
-				 if (!isParent(outDir, outFile)) {
-					 zipIs.closeEntry();
-					 throw new IOException("Se ha encontrado en el archivo comprimido una ruta que apuntaba fuera del directorio de destino"); //$NON-NLS-1$
-				 }
-
-				 if (entry.isDirectory()) {
-					 outFile.mkdirs();
-				 }
-				 else {
-					 if (!outFile.getParentFile().exists()) {
-						 outFile.getParentFile().mkdirs();
-					 }
-					 try (final FileOutputStream outFis = new FileOutputStream(outFile);) {
-						 while ((n = zipIs.read(buffer)) > 0) {
-							 outFis.write(buffer, 0, n);
-						 }
-						 outFis.flush();
-					 }
-				 }
-				 zipIs.closeEntry();
-			 }
-		 }
-	 }
-
-	 /**
-	  * Comprueba que el fichero {@code parentFile} es un directorio padre de la
-	  * ruta de {@code childFile}.
-	  * @param parentDir Directorio padre.
-	  * @param childFile Fichero/directorio hijo.
-	  * @return {@code true} cuando el directorio forma parte de la ruta de directorio,
-	  * {@code false} en caso contrario.
-	  * @throws IOException Cuando no se pueda canonizar el nombre de fichero hijo.
-	  */
-	 private static boolean isParent(final File parentDir, final File childFile) throws IOException {
-
-		 final File parent = parentDir.getCanonicalFile();
-		 File intermediateDir = childFile.getCanonicalFile();
-		 while (intermediateDir != null && !intermediateDir.equals(parent)) {
-			 intermediateDir = intermediateDir.getParentFile();
-		 }
-		 return intermediateDir != null;
-	 }
 
 	/**
 	 * Escapa los espacios en blanco de una ruta de fichero.

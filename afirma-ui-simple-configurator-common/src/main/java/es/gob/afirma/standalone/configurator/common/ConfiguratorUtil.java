@@ -30,6 +30,7 @@ public final class ConfiguratorUtil {
 	private static final Logger LOGGER = Logger.getLogger("es.gob.afirma"); //$NON-NLS-1$
 
 	public static final String CERT_ALIAS = "SocketAutoFirma"; //$NON-NLS-1$
+	private static final String KS_PASSWORD = "654321"; //$NON-NLS-1$
 
 	private ConfiguratorUtil() {
 		// No instanciable

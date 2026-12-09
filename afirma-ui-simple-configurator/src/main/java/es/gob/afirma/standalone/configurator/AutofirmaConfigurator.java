@@ -28,6 +28,7 @@ import es.gob.afirma.core.prefs.KeyStorePreferencesManager;
 import es.gob.afirma.core.ui.LanguageManager;
 import es.gob.afirma.standalone.configurator.common.ConfigUpdaterManager;
 import es.gob.afirma.standalone.configurator.common.PreferencesManager;
+import es.gob.afirma.standalone.configurator.common.UnixUtils;
 import es.gob.afirma.standalone.plugins.manager.PluginsManager;
 
 /** Configurador de la instalaci&oacute;n de Autofirma. Identifica el entorno, genera un
@@ -86,7 +87,7 @@ public class AutofirmaConfigurator implements ConsoleListener {
 				final File appDir = new File (System.getenv("HOME"), "Library/Application Support/Autofirma"); //$NON-NLS-1$ //$NON-NLS-2$
 
 				if (appDir.mkdirs()) {
-					ConfiguratorMacUtils.addExexPermissionsToFile(appDir);
+					UnixUtils.addAllPermissionsToFile(appDir);
 				}
 
 				if (appDir.isDirectory() && appDir.canWrite()) {

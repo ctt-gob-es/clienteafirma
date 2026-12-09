@@ -543,7 +543,7 @@ public final class AOXMLDSigSigner implements AOSigner {
 
         // Firma Explicita
         // XXX: Esta logica se mantiene por compatibilidad. No deberia usarse, ya que no corresponde a un comportamiento
-        // estandar. El proceso de firma explicita difinido no firma los datos, sino su hash. Estas referencias se
+        // estandar. El proceso de firma explicita definido no firma los datos, sino su hash. Estas referencias se
         // calculan usando el algoritmo de hash "SHA-1" que es considera ya un algoritmo no seguro. Esta funcionalidad
         // esta deprecada y podria eliminarse en cualquier momento.
         else {

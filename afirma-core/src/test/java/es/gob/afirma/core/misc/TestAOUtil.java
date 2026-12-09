@@ -32,7 +32,7 @@ public final class TestAOUtil {
 	@SuppressWarnings("static-method")
 	@Test
 	public void testCreateUri() throws Exception {
-		System.out.println(AOUtil.createURI("c:\\kaka\\naca\\/das des\\a.txt")); //$NON-NLS-1$
+		System.out.println(AOUtil.createURI("c:\\ruta1\\ruta2\\/pa ram\\a.txt")); //$NON-NLS-1$
 	}
 
     /** Prueba para el getCN(), reconstruido para prescindir de <code>javax.naming</code>. */
@@ -102,4 +102,3 @@ public final class TestAOUtil {
     	System.out.println(prop.toString());
     }
 }
-

@@ -13,6 +13,8 @@ import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.io.*;
+import java.nio.file.Files;
+import java.security.SecureRandom;
 import java.util.*;
 import java.util.List;
 import java.util.logging.Level;
@@ -25,7 +27,7 @@ import es.gob.afirma.core.misc.LoggerUtil;
 import es.gob.afirma.keystores.mozilla.MozillaProfile;
 import es.gob.afirma.keystores.mozilla.ProfilesIni;
 import es.gob.afirma.standalone.configurator.common.ConfiguratorUtil;
-import es.gob.afirma.standalone.so.macos.UnixUtils;
+import es.gob.afirma.standalone.configurator.common.UnixUtils;
 
 
 /**Contiene la l&oacute;gica para realizar las tareas de restauraci&oacute;n
@@ -57,7 +59,6 @@ final class RestoreConfigFirefoxLinux {
 	};
 
 	static final String CERTUTIL_EXE = "certutil"; //$NON-NLS-1$
-//	private static final String CERTUTIL_INTERNAL_RESOURCE = "/linux/certutil.linux.zip"; //$NON-NLS-1$
 
 	private final Component parentComponent;
 
@@ -314,8 +315,7 @@ final class RestoreConfigFirefoxLinux {
 		LOGGER.info("Se ejecutara el siguiente comando a traves de un script: " + LoggerUtil.getCleanUserHomePath(sb.toString())); //$NON-NLS-1$
 
 		// Creamos un script temporal para ejecutar el comando de certutil
-		final Random r = new Random();
-		String path = new File(workingDir, SCRIPT_NAME + r.nextInt() + ".sh").getAbsolutePath(); //$NON-NLS-1$
+		String path = new File(workingDir, SCRIPT_NAME + new SecureRandom().nextInt() + ".sh").getAbsolutePath(); //$NON-NLS-1$
 
 		final File installScript = new File(path);
 		try (
@@ -326,7 +326,7 @@ final class RestoreConfigFirefoxLinux {
 			throw new IOException("Error al generar el script para el uso de certutil", e); //$NON-NLS-1$
 		}
 
-		UnixUtils.addAllPermissionsToFile(installScript);
+		UnixUtils.addAllOwnerPermissionsToFile(installScript);
 
 		// Ejecutamos el comando
 		try {
@@ -342,57 +342,9 @@ final class RestoreConfigFirefoxLinux {
 			throw new IOException("Error al ejecutar el script de certutil", e); //$NON-NLS-1$
 		}
 		finally {
-			installScript.delete();
+			Files.delete(installScript.toPath());
 		}
 	}
-
-//	/**
-//	 * Descomprime y copia los ficheros de configuraci&oacute;n de certutil
-//	 * @param workingDir Directorio al que descomprimir las herramientas de configuraci&oacute;n
-//	 * @throws IOException Cuando ocurre un error al descomprimir o copiar.
-//	 */
-//	static void copyConfigurationFiles(final File workingDir) throws IOException {
-//
-//		final File certutil = new File(workingDir, DIR_CERTUTIL);
-//		if (!certutil.exists()) {
-//			uncompressResource(RESOURCE_BASE + FILE_CERTUTIL, workingDir);
-//		}
-//	}
-//
-//	/** Descomprime un fichero ZIP de recurso al disco.
-//	 * @param resource Ruta del recurso ZIP.
-//	 * @param outDir Directorio local en el que descomprimir.
-//	 * @throws IOException Cuando ocurre un error al descomprimir.
-//	 **/
-//	private static void uncompressResource(final String resource, final File outDir) throws IOException {
-//		int n;
-//		ZipEntry entry;
-//		final byte[] buffer = new byte[1024];
-//		try (final ZipInputStream zipIs = new ZipInputStream(
-//				RestoreConfigFirefoxLinux.class.getResourceAsStream(resource));) {
-//
-//			new File(outDir, DIR_CERTUTIL).mkdirs();
-//
-//			while ((entry = zipIs.getNextEntry()) != null) {
-//
-//				final File outFile = new File(outDir, entry.getName()).getCanonicalFile();
-//
-//				if (!RestoreConfigFirefoxCommon.isAncestorDir(outDir, outFile)) {
-//					zipIs.closeEntry();
-//					throw new IOException("Se ha encontrado en el archivo comprimido una ruta que apuntaba fuera del directorio de destino"); //$NON-NLS-1$
-//				}
-//
-//				try (final OutputStream outFis = new FileOutputStream(outFile);) {
-//					while ((n = zipIs.read(buffer)) > 0) {
-//						outFis.write(buffer, 0, n);
-//					}
-//					outFis.flush();
-//				}
-//
-//				zipIs.closeEntry();
-//			}
-//		}
-//	}
 
 //	/** Devuelve un listado de directorios donde se encuentran los perfiles de usuario de firefox.
 //	 * @param profilesPath Listado de directorios que contienen un fichero <i>profiles.ini</i>.

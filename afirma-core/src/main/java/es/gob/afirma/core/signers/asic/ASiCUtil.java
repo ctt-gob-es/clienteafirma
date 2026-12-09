@@ -231,13 +231,13 @@ public final class ASiCUtil {
 			);
 		}
     	if (asic.length >= THRESHOLD_FILE_SIZE) {
-    		throw new IOException("El archivo tiene un tamano superior al permitido."); //$NON-NLS-1$
+    		throw new IOException("La firma ASiC tiene un tamano superior al permitido."); //$NON-NLS-1$
     	}
 		final ZipInputStream zis = new ZipInputStream(new ByteArrayInputStream(asic));
 		ZipEntry entry;
 		while((entry = zis.getNextEntry()) != null) {
 	    	if (entry.getSize() >= THRESHOLD_FILE_SIZE) {
-	    		throw new IOException("El archivo tiene un tamano superior al permitido."); //$NON-NLS-1$
+	    		throw new IOException("El archivo contenido en la firma ASiC tiene un tamano superior al permitido."); //$NON-NLS-1$
 	    	}
 			final String entryName = entry.getName();
 			if (isDataEntry(entryName)) {

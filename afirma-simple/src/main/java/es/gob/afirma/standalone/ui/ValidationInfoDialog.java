@@ -22,13 +22,14 @@ import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 import javax.swing.text.DefaultCaret;
 
+import es.gob.afirma.core.AOUnsupportedSignFormatException;
 import es.gob.afirma.core.signers.AOSigner;
 import es.gob.afirma.core.signers.AOSignerFactory;
 import es.gob.afirma.core.ui.AOUIFactory;
 import es.gob.afirma.signers.xades.AOXAdESSigner;
 import es.gob.afirma.signvalidation.SignValidity;
-import es.gob.afirma.standalone.DesktopUtil;
 import es.gob.afirma.standalone.DataAnalizerUtil;
+import es.gob.afirma.standalone.DesktopUtil;
 import es.gob.afirma.standalone.SimpleAfirmaMessages;
 import es.gob.afirma.standalone.signdetails.CAdESSignAnalyzer;
 import es.gob.afirma.standalone.signdetails.FacturaESignAnalyzer;
@@ -50,13 +51,13 @@ public class ValidationInfoDialog extends JDialog {
 	private final JEditorPane validationInfo = new JEditorPane();
 	private final List<SignValidity> generalValidation;
 
-	public ValidationInfoDialog(final JFrame parent, final byte [] signData, final List<SignValidity> generalValidation) {
+	public ValidationInfoDialog(final JFrame parent, final byte [] signData, final List<SignValidity> generalValidation) throws Exception {
 		super(parent, true);
 		this.generalValidation = generalValidation;
 		createUI(signData);
 	}
 
-	void createUI(final byte [] signData) {
+	void createUI(final byte [] signData) throws Exception {
 
 		setTitle(SimpleAfirmaMessages.getString("ValidationInfoDialog.0")); //$NON-NLS-1$
 		setIconImages(DesktopUtil.getIconImages());
@@ -84,13 +85,14 @@ public class ValidationInfoDialog extends JDialog {
 		SignAnalyzer analyzer = null;
 		try {
 			analyzer = getSignAnalyzer(signData);
-		} catch (final Exception e1) {
+		} catch (final Exception e) {
 			AOUIFactory.showErrorMessage(
 					SimpleAfirmaMessages.getString("ValidationInfoDialog.17"), //$NON-NLS-1$
 					SimpleAfirmaMessages.getString("SimpleAfirma.7"), //$NON-NLS-1$
 					JOptionPane.ERROR_MESSAGE,
 					null
 					);
+			throw e;
 		}
 		final String signsinfo = SignDetailsFormatter.formatToHTML(analyzer, this.generalValidation);
 
@@ -133,34 +135,30 @@ public class ValidationInfoDialog extends JDialog {
 	}
 
 	private static SignAnalyzer getSignAnalyzer(final byte[] signData) throws Exception {
-		final SignAnalyzer analyzer = null;
+
 		// Comprobamos si es un fichero PDF
 		if (DataAnalizerUtil.isPDF(signData)) {
 			return new PAdESSignAnalyzer(signData);
 		}
-		// Comprobamos si es una factura electronica
-		else if (DataAnalizerUtil.isFacturae(signData)) {
+		if (DataAnalizerUtil.isFacturae(signData)) {
 			return new FacturaESignAnalyzer(signData);
 		}
-		// Comprobamos si es un fichero de firma CAdES o XAdES (los PDF y facturas pasaran por las
-		// condiciones anteriores)
-		else {
-			AOSigner signer;
-			try {
-				signer = AOSignerFactory.getSigner(signData);
-			} catch (final IOException e) {
-				LOGGER.log(Level.WARNING, "Error al leer la informacion de la firma", e); //$NON-NLS-1$
-				throw e;
+
+		AOSigner signer;
+		try {
+			signer = AOSignerFactory.getSigner(signData);
+		} catch (final IOException e) {
+			LOGGER.log(Level.WARNING, "Error al leer la informacion de la firma", e); //$NON-NLS-1$
+			throw e;
+		}
+		if (signer != null) {
+			if (signer instanceof AOXAdESSigner) {
+				return new XAdESSignAnalyzer(signData);
 			}
-			if (signer != null) {
-				if (signer instanceof AOXAdESSigner) {
-					return new XAdESSignAnalyzer(signData);
-				}
-				return new CAdESSignAnalyzer(signData);
-			}
+			return new CAdESSignAnalyzer(signData);
 		}
 
-		return analyzer;
+		throw new AOUnsupportedSignFormatException("No se dispone de un analizador apto para la firma"); //$NON-NLS-1$
 	}
 
 

@@ -88,6 +88,8 @@ public class XAdESValidator {
         				new KeyValueKeySelector(),
         				nl.item(i)
         				);
+				valContext.setProperty("org.jcp.xml.dsig.secureValidation", Boolean.TRUE);
+				valContext.setURIDereferencer(new CustomUriDereferencer());
 
         		final XMLSignature signature = Utils.getDOMFactory().unmarshalXMLSignature(valContext);
         		if (!signature.validate(valContext)) {

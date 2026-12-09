@@ -40,8 +40,10 @@ import es.gob.afirma.keystores.AOKeyStore;
 import es.gob.afirma.keystores.mozilla.MozillaKeyStoreUtilities;
 import es.gob.afirma.keystores.mozilla.MozillaKeyStoreUtilitiesOsX;
 import es.gob.afirma.keystores.mozilla.apple.ShellScript;
-import es.gob.afirma.standalone.configurator.CertUtil.CertPack;
+import es.gob.afirma.standalone.configurator.common.CertUtil;
+import es.gob.afirma.standalone.configurator.common.CertUtil.CertPack;
 import es.gob.afirma.standalone.configurator.common.ConfiguratorUtil;
+import es.gob.afirma.standalone.configurator.common.UnixUtils;
 import es.gob.afirma.standalone.plugins.AfirmaPlugin;
 import es.gob.afirma.standalone.plugins.manager.PluginsManager;
 
@@ -104,7 +106,7 @@ final class ConfiguratorMacOSX implements Configurator {
 		// Generamos un fichero que utilizaremos para guardar y ejecutar AppleScripts
 		try {
 			scriptFile = File.createTempFile(MAC_SCRIPT_NAME, MAC_SCRIPT_EXT);
-			ConfiguratorMacUtils.addExexPermissionsToFile(scriptFile);
+			UnixUtils.addAllOwnerPermissionsToFile(scriptFile);
 		}
 		catch(final Exception e) {
 			console.print(Messages.getString("ConfiguratorMacOSX.18"));  //$NON-NLS-1$
@@ -113,7 +115,7 @@ final class ConfiguratorMacOSX implements Configurator {
 		}
 
 		// Damos permisos sobre el directorio de la aplicacion
-		ConfiguratorMacUtils.addExexPermissionsToAllFilesOnDirectory(appDir);
+		UnixUtils.addExecPermissionsToAllFilesOnDirectory(appDir);
 
 		// Generamos los certificados de CA y SSL
 		final CertPack certPack = CertUtil.getCertPackForLocalhostSsl(
@@ -549,7 +551,7 @@ final class ConfiguratorMacOSX implements Configurator {
 		if (create && !appDir.isDirectory()) {
 
 			if (appDir.mkdirs()) {
-				ConfiguratorMacUtils.addExexPermissionsToFile(appDir);
+				UnixUtils.addAllOwnerPermissionsToFile(appDir);
 			}
 
 			// Si no hemos podido crearlo, lanzamos una excepcion
@@ -685,7 +687,7 @@ final class ConfiguratorMacOSX implements Configurator {
 		} catch (final IOException e) {
 			LOGGER.log(Level.WARNING, "Ha ocurrido un error al escribir en disco el script de obtencion de usuarios: " + e, e); //$NON-NLS-1$
 		}
-		ConfiguratorMacUtils.addExexPermissionsToFile(usersScriptFile);
+		UnixUtils.addAllOwnerPermissionsToFile(usersScriptFile);
 
 		return usersScriptFile;
 	}

@@ -27,6 +27,8 @@ import es.gob.afirma.core.misc.BoundedBufferedReader;
 import es.gob.afirma.standalone.configurator.common.ConfiguratorUtil;
 import java.util.Arrays;
 
+import es.gob.afirma.standalone.configurator.common.FirefoxCertUtil;
+
 /** Configurador para instalar un certificado SSL de confianza en Mozilla NSS.
  * @author Tom&aacute;s Garc&iacute;a-Mer&aacute;s. */
 final class ConfiguratorFirefoxLinux {
@@ -34,8 +36,7 @@ final class ConfiguratorFirefoxLinux {
 	private static final Logger LOGGER = Logger.getLogger("es.gob.afirma"); //$NON-NLS-1$
 
 	private static final String FILE_AUTOFIRMA_CERTIFICATE = "Autofirma_ROOT.cer"; //$NON-NLS-1$
-	private static final String CERTUTIL_EXE = "certutil"; //$NON-NLS-1$
-	private static final String CERTUTIL_RELATIVE_PATH = "certutil" + File.separator + CERTUTIL_EXE; //$NON-NLS-1$
+	private static final String CERTUTIL_EXE = FirefoxCertUtil.LINUX_EXECUTABLE;
 
 	private static final String PROFILES_INI_RELATIVE_PATH = ".mozilla/firefox/profiles.ini";//$NON-NLS-1$
 	private static final String PROFILES_INI_RELATIVE_PATH_2 = ".config/mozilla/firefox/profiles.ini";//$NON-NLS-1$
@@ -52,8 +53,6 @@ final class ConfiguratorFirefoxLinux {
 			"/.var/app/com.brave.Browser/data/pki/nssdb" // Ruta clasica de Brave en Fedora //$NON-NLS-1$
 	};
 	private static final String PROFILE_INI_PATH_PREFIX = "Path="; //$NON-NLS-1$
-
-	private static final String CERTUTIL_RESOURCE = "/linux/certutil.linux.zip"; //$NON-NLS-1$
 
 	private ConfiguratorFirefoxLinux() {
 		// No instanciable
@@ -81,10 +80,9 @@ final class ConfiguratorFirefoxLinux {
 			certUtilPath = CERTUTIL_EXE;
 		}
 		catch (final Exception e) {
-			certUtilPath = new File(appDir, CERTUTIL_RELATIVE_PATH).getAbsolutePath();
+			certUtilPath = FirefoxCertUtil.prepareLinuxCertUtil(appDir).getAbsolutePath();
 			LOGGER.info("No se ha encontrado certutil en el sistema. Se extrae la version interna " //$NON-NLS-1$
 					+ "del configurador al directorio de instalacion: " + certUtilPath); //$NON-NLS-1$
-			ConfiguratorUtil.uncompressResource(CERTUTIL_RESOURCE, appDir);
 		}
 
 		// Componemos los comandos de instalacion y desinstalacion para cada uno de los usuarios
@@ -157,13 +155,13 @@ final class ConfiguratorFirefoxLinux {
 		}
 		catch (final Exception e) {
 			try {
-				ConfiguratorUtil.uncompressResource(CERTUTIL_RESOURCE, appDir);
+				final File certUtilFile = FirefoxCertUtil.prepareLinuxCertUtil(appDir);
+				certUtilPath = certUtilFile.getAbsolutePath();
 			}
 			catch (final Exception ex) {
 				LOGGER.warning("No se ha podido descomprimir CertUtil. Se omite la configuracion del certificado SSL en Mozilla Firefox: " + ex); //$NON-NLS-1$
 				return;
 			}
-			certUtilPath = new File(appDir, CERTUTIL_RELATIVE_PATH).getAbsolutePath();
 		}
 
 		final List<File> profileDirs = getProfiles(usersDirs);

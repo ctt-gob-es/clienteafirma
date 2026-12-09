@@ -10,12 +10,14 @@
 package es.gob.afirma.signers.xades;
 
 import java.io.ByteArrayInputStream;
+import java.security.GeneralSecurityException;
 import java.security.NoSuchAlgorithmException;
 import java.security.PrivateKey;
 import java.security.cert.Certificate;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
@@ -31,9 +33,11 @@ import javax.xml.crypto.dsig.Reference;
 import javax.xml.crypto.dsig.Transform;
 import javax.xml.crypto.dsig.XMLSignatureFactory;
 import javax.xml.crypto.dsig.spec.TransformParameterSpec;
+import javax.xml.crypto.dsig.spec.XPathFilterParameterSpec;
 import javax.xml.parsers.DocumentBuilder;
 
 import es.gob.afirma.core.misc.SecureXmlBuilder;
+import org.w3c.dom.Attr;
 import org.w3c.dom.DOMException;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
@@ -297,7 +301,9 @@ public final class XAdESCounterSigner {
 			// correctamente
 			if (root.getLocalName().equals(XMLConstants.TAG_SIGNATURE)) {
 				esFirmaSimple = true;
-				doc = AOXAdESSigner.insertarNodoAfirma(doc);
+				final Document documentCopy = SecureXmlBuilder.getSecureDocumentBuilder().newDocument();
+				documentCopy.appendChild(documentCopy.importNode(root, true));
+				doc = AOXAdESSigner.insertarNodoAfirma(documentCopy);
 				root = doc.getDocumentElement();
 			}
 		}
@@ -685,14 +691,8 @@ public final class XAdESCounterSigner {
 		final Element counterSignature = doc.createElement(
 				addNSPrefix(xadesPrefix, "CounterSignature")); //$NON-NLS-1$
 
-		// Apilamos los nodos para crear bajo ellos la contrafirma
-		unsignedSignatureProperties.appendChild(counterSignature);
-		unsignedProperties.appendChild(unsignedSignatureProperties);
-
-		// inserta el nuevo nodo en QualifyingProperties
 		final Node qualifyingProperties = signature.getElementsByTagNameNS(
 				"*", "QualifyingProperties").item(0); //$NON-NLS-1$ //$NON-NLS-2$
-		qualifyingProperties.appendChild(unsignedProperties);
 
 		// obtiene el nodo SignatureValue
 		final Element signatureValue = (Element) signature.getElementsByTagNameNS(
@@ -716,9 +716,58 @@ public final class XAdESCounterSigner {
 		}
 		final String referenceId = "Reference-" + UUID.randomUUID().toString(); //$NON-NLS-1$
 
+		final List<Transform> transformList = new ArrayList<>();
+		String referenceUri;
+		boolean addSignatureValueId = false;
+		if (!signatureValue.getAttribute(XAdESConstants.ID_IDENTIFIER).isEmpty()) {
+			referenceUri = "#" + signatureValue.getAttribute(XAdESConstants.ID_IDENTIFIER); //$NON-NLS-1$
+		}
+		else if (!hasOtherCounterSignaturesOrTimestamps(signature, xadesNamespace)) {
+			referenceUri = "#SignatureValue-" + UUID.randomUUID().toString(); //$NON-NLS-1$
+			addSignatureValueId = true;
+		}
+		else {
+			final String signatureId = getSignatureId(signature, XAdESConstants.ID_IDENTIFIER);
+			Transform signatureValueTransform = null;
+			Exception signatureReferenceException = null;
+			if (signatureId != null) {
+				try {
+					signatureValueTransform = fac.newTransform(
+							Transform.XPATH,
+							new XPathFilterParameterSpec(
+									"ancestor-or-self::ds:SignatureValue[parent::ds:Signature[@Id=" + //$NON-NLS-1$
+											toXPathLiteral(signatureId) + "]]", //$NON-NLS-1$
+									Collections.singletonMap(
+											XAdESConstants.DEFAULT_XML_SIGNATURE_PREFIX,
+											XMLConstants.DSIGNNS
+									)
+							)
+					);
+					signature.setIdAttribute(XAdESConstants.ID_IDENTIFIER, true);
+				}
+				catch (final GeneralSecurityException e) {
+					signatureReferenceException = e;
+				}
+				catch (final DOMException e) {
+					signatureReferenceException = e;
+				}
+			}
+
+			if (signatureValueTransform != null) {
+				referenceUri = "#" + signatureId; //$NON-NLS-1$
+				transformList.add(signatureValueTransform);
+			}
+			else {
+				final String errorMessage = "No se puede contrafirmar la firma porque no se ha podido referenciar el SignatureValue original"; //$NON-NLS-1$
+				if (signatureReferenceException != null) {
+					throw new AOException(errorMessage, signatureReferenceException, XMLErrorCode.Internal.INTERNAL_XML_SIGNING_ERROR);
+				}
+				throw new AOException(errorMessage, XMLErrorCode.Internal.INTERNAL_XML_SIGNING_ERROR);
+			}
+		}
+
 		try {
 			// Transformada para la canonicalizacion inclusiva con comentarios
-			final List<Transform> transformList = new ArrayList<>();
 			transformList.add(fac.newTransform(canonicalizationAlgorithm,
 					(TransformParameterSpec) null));
 
@@ -728,7 +777,7 @@ public final class XAdESCounterSigner {
 
 			referenceList.add(
 				fac.newReference(
-					"#" + signatureValue.getAttribute(XAdESConstants.ID_IDENTIFIER), //$NON-NLS-1$
+					referenceUri,
 					digestMethod,
 					transformList,
 					referenceType,
@@ -739,6 +788,18 @@ public final class XAdESCounterSigner {
 		catch (final Exception e) {
 			throw new AOException("No se ha podido realizar la contrafirma", e, XMLErrorCode.Internal.INTERNAL_XML_SIGNING_ERROR); //$NON-NLS-1$
 		}
+
+		if (addSignatureValueId) {
+			signatureValue.setAttribute(
+					XAdESConstants.ID_IDENTIFIER,
+					referenceUri.substring(1)
+			);
+		}
+
+		// Apilamos los nodos para crear bajo ellos la contrafirma
+		unsignedSignatureProperties.appendChild(counterSignature);
+		unsignedProperties.appendChild(unsignedSignatureProperties);
+		qualifyingProperties.appendChild(unsignedProperties);
 
 		// Comprobamos el perfil de firma que hay que aplicar
 		String profile = extraParams.getProperty(
@@ -828,6 +889,70 @@ public final class XAdESCounterSigner {
 		catch (final Exception e) {
 			throw new AOException("Error al generar la contrafirma XAdES", e, XMLErrorCode.Internal.UNKWNON_XML_SIGNING_ERROR); //$NON-NLS-1$
 		}
+	}
+
+	private static String getSignatureId(final Element signature, final String idAttributeName) {
+
+		// Identificamos el ID de la firma que se contrafirma
+		final String id = signature.getAttribute(idAttributeName);
+		if (id.isEmpty()) {
+			return null;
+		}
+
+		return id;
+	}
+
+	private static String toXPathLiteral(final String value) {
+		if (!value.contains("'")) { //$NON-NLS-1$
+			return "'" + value + "'"; //$NON-NLS-1$ //$NON-NLS-2$
+		}
+		if (!value.contains("\"")) { //$NON-NLS-1$
+			return "\"" + value + "\""; //$NON-NLS-1$ //$NON-NLS-2$
+		}
+
+		final String[] parts = value.split("'", -1); //$NON-NLS-1$
+		final StringBuilder literal = new StringBuilder("concat("); //$NON-NLS-1$
+		for (int i = 0; i < parts.length; i++) {
+			if (i > 0) {
+				literal.append(", \"'\", "); //$NON-NLS-1$
+			}
+			literal.append('\'').append(parts[i]).append('\'');
+		}
+		return literal.append(')').toString();
+	}
+
+	private static boolean hasOtherCounterSignaturesOrTimestamps(final Element signature, final String xadesNamespace) {
+		final NodeList unsignedSignatureProperties = signature.getElementsByTagNameNS(
+				xadesNamespace,
+				XAdESConstants.TAG_UNSIGNED_SIGNATURE_PROPERTIES
+		);
+		for (int i = 0; i < unsignedSignatureProperties.getLength(); i++) {
+			final Element properties = (Element) unsignedSignatureProperties.item(i);
+			if (getAncestorSignature(properties) != signature) {
+				continue;
+			}
+			for (Node child = properties.getFirstChild(); child != null; child = child.getNextSibling()) {
+				if (child.getNodeType() != Node.ELEMENT_NODE || !xadesNamespace.equals(child.getNamespaceURI())) {
+					continue;
+				}
+				final String localName = child.getLocalName();
+				if ("CounterSignature".equals(localName) || //$NON-NLS-1$
+						(localName != null && localName.endsWith("TimeStamp"))) { //$NON-NLS-1$
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	private static Element getAncestorSignature(final Node node) {
+		for (Node parent = node.getParentNode(); parent != null; parent = parent.getParentNode()) {
+			if (XMLConstants.DSIGNNS.equals(parent.getNamespaceURI()) &&
+					XMLConstants.TAG_SIGNATURE.equals(parent.getLocalName())) {
+				return (Element) parent;
+			}
+		}
+		return null;
 	}
 
 	/**

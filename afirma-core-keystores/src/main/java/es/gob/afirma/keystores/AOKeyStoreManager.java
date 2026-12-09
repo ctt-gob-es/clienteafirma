@@ -415,11 +415,11 @@ public class AOKeyStoreManager implements KeyStoreManager {
 		final List<String> cleanedAliases = new ArrayList<>();
 		final MessageDigest md;
 		try {
-			md = MessageDigest.getInstance("SHA1"); //$NON-NLS-1$
+			md = MessageDigest.getInstance("SHA256"); //$NON-NLS-1$
 		}
 		catch (final NoSuchAlgorithmException e) {
 			LOGGER.warning(
-				"No se ha podido instanciar el generador de huellas digitales SHA1, pueden aparecer duplicados en la lista de certificados: " + e //$NON-NLS-1$
+				"No se ha podido instanciar el generador de huellas digitales SHA256, pueden aparecer duplicados en la lista de certificados: " + e //$NON-NLS-1$
 			);
 			return currentAliases;
 		}

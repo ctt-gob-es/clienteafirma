@@ -245,53 +245,62 @@ public final class ProxyUtil {
 
     private static final String PWD_CIPHER_KEY_AES = "3zevqLjBQTqWKCDEev3kNyjRWQpeuKe3xYlcdGmBYZE="; //$NON-NLS-1$
 
-    private static final String PWD_CIPHER_IV_AES = "NKAe+g8shVCYWEEhLNPU0A=="; //$NON-NLS-1$
-
     /** Cifra una contrase&ntilde;a.
      * @param password Contrase&ntilde;a cifrada o <code>null</code> si la contrase&ntilde;a proporcionada es
      *                 nula o vac&iacute;a.
-     * @return Contrase&tilde;a cifrada en Base64.
+     * @return Contrase&ntilde;a cifrada en Base64.
      * @throws GeneralSecurityException Cuando se produce un error durante el cifrado.
      * @throws IOException Error al leer JSON
      * @throws JSONException Error al tratar JSON */
     public static String cipherPassword(final char[] password) throws GeneralSecurityException, JSONException, IOException {
-    	if (password == null || password.length < 1) {
-    		return null;
-    	}
+        if (password == null || password.length < 1) {
+            return null;
+        }
 
-    	try {
-    		final ServerCipher serverCipher = new AesServerCipher(Base64.decode(PWD_CIPHER_KEY_AES), Base64.decode(PWD_CIPHER_IV_AES));
-        	return serverCipher.cipherData(String.valueOf(password).getBytes(StandardCharsets.UTF_8));
-    	} catch (final Exception e) {
-    		LOGGER.warning("No se pudo cifrar la contrasena con AES, se procedera a cifrarla con DES: " + e); //$NON-NLS-1$
-    		final ServerCipher serverCipher = new DesServerCipher(String.valueOf(PWD_CIPHER_KEY_DES).getBytes());
-        	return serverCipher.cipherData(String.valueOf(password).getBytes(StandardCharsets.UTF_8));
-    	}
-
+        try {
+            final ServerCipher serverCipher = new AesServerCipher(Base64.decode(PWD_CIPHER_KEY_AES));
+            return serverCipher.cipherData(String.valueOf(password).getBytes(StandardCharsets.UTF_8));
+        } catch (final Exception e) {
+            throw new GeneralSecurityException("No se pudo cifrar la contrasena. Se omite el guardado", e); //$NON-NLS-1$
+        }
     }
 
     /** Descifra una contrase&ntilde;a
      * @param cipheredPassword Contrase&ntilde;a cifrada en base 64.
-     * @return Contrase&ntilde;a o <code>null</code> si la entrada cifrada era nula o vac&iacute;a.
-     * @throws GeneralSecurityException Cuando se produce un error durante el descifrado.
-     * @throws IOException Cuando los datos introducidos no son un base 64 v&aacute;lido. */
+     * @return Contrase&ntilde;a o <code>null</code> si la entrada cifrada era nula, vac&iacute;a o no se pudo descifrar.
+     */
     public static char[] decipherPassword(final String cipheredPassword) throws GeneralSecurityException, IOException {
-    	if (cipheredPassword == null  || cipheredPassword.isEmpty()) {
-    		return null;
-    	}
+        if (cipheredPassword == null || cipheredPassword.isEmpty()) {
+            return null;
+        }
 
-    	byte[] p;
+        byte[] p;
 
-    	try {
-    		final ServerCipher serverCipher = new AesServerCipher(Base64.decode(PWD_CIPHER_KEY_AES), Base64.decode(PWD_CIPHER_IV_AES));
-    		p = serverCipher.decipherData(String.valueOf(cipheredPassword).getBytes(StandardCharsets.UTF_8));
-    	} catch (final Exception e) {
-    		LOGGER.warning("No se pudo cifrar la contrasena con AES, se procedera a cifrarla con DES: " + e); //$NON-NLS-1$
-    		final ServerCipher serverCipher = new DesServerCipher(String.valueOf(PWD_CIPHER_KEY_DES).getBytes());
-    		p = serverCipher.decipherData(String.valueOf(cipheredPassword).getBytes(StandardCharsets.UTF_8));
-    	}
+        try {
+            final byte[] cipheredData = Base64.decode(cipheredPassword, true);
+            final ServerCipher serverCipher = new AesServerCipher(Base64.decode(PWD_CIPHER_KEY_AES));
+            p = serverCipher.decipherData(Base64.encode(cipheredData));
+        } catch (final Exception e) {
+            if (!isLegacyDesCipheredPassword(cipheredPassword)) {
+                LOGGER.warning("No se pudo descifrar la contrasena del proxy. Se ignorara la contrasena: " + e); //$NON-NLS-1$
+                return null;
+            }
+            try {
+                final ServerCipher serverCipher = new DesServerCipher(String.valueOf(PWD_CIPHER_KEY_DES).getBytes());
+                p = serverCipher.decipherData(String.valueOf(cipheredPassword).getBytes(StandardCharsets.UTF_8));
+            } catch (final Exception e2) {
+                LOGGER.warning("No se pudo descifrar la contrasena del proxy. Se ignorara la contrasena: " + e2); //$NON-NLS-1$
+                return null;
+            }
+        }
 
-    	return new String(p, StandardCharsets.UTF_8).toCharArray();
+        return new String(p, StandardCharsets.UTF_8).toCharArray();
+    }
+
+    private static boolean isLegacyDesCipheredPassword(final String cipheredPassword) {
+        return cipheredPassword != null && cipheredPassword.length() > 2 &&
+                cipheredPassword.charAt(0) >= '0' && cipheredPassword.charAt(0) <= '7' &&
+                cipheredPassword.charAt(1) == '.';
     }
 
     /**

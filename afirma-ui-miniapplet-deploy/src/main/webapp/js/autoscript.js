@@ -4594,7 +4594,7 @@ var AutoScript = ( function ( window, undefined ) {
 				if (!!defaultKeyStore) {				params[params.length] = {key:"ksb64", value:Base64.encode(defaultKeyStore)}; }
 				if (!!batchPreSignerUrl) {				params[params.length] = {key:"batchpresignerurl", value:batchPreSignerUrl}; }				
 				if (!!batchPostSignerUrl) {				params[params.length] = {key:"batchpostsignerurl", value:batchPostSignerUrl}; }
-				
+
 				if (serviceTimeout != null 
 					&& serviceTimeout != undefined
 					&& serviceTimeout >= 0) {			params[params.length] = {key:"servicetimeout", value:serviceTimeout}; }
@@ -4868,7 +4868,7 @@ var AutoScript = ( function ( window, undefined ) {
 
 				c.generateKey(
 					{
-						name: "AES-CBC",
+						name: "AES-GCM",
 						length: 256
 					},
 					true,
@@ -4880,15 +4880,10 @@ var AutoScript = ( function ( window, undefined ) {
 				.then(function(exportedKey) {
 					
 					var keyB64 = bytesToBase64(new Uint8Array(exportedKey));
-					var iv = window.crypto.getRandomValues(new Uint8Array(16));
-					var ivGenerated = new Uint8Array(iv.length);
-					ivGenerated.set(iv, 0);
-					var ivB64 = bytesToBase64(ivGenerated);
 					
 					var cipherJSON = {
-					  algo: "AES",
+					  algo: "AES-GCM",
 					  key: 	keyB64,
-					  iv: 	ivB64,
 					  legDes:	generateDESCipherKey()
 					};
 
@@ -5037,21 +5032,27 @@ var AutoScript = ( function ( window, undefined ) {
 				    window.crypto.subtle.importKey(
 				        "raw",                // formato de la clave
 				        rawKey,               // bytes de la clave
-				        { name: "AES-CBC" },  // algoritmo
+				        { name: "AES-GCM" },  // algoritmo
 				        false,                // no exportable
 				        ["encrypt"]           // usos permitidos
 				    ).then(function (cryptoKey) {
-						var iv = base64ToBytes(cipherConfigJson.iv);
+						var iv = window.crypto.getRandomValues(new Uint8Array(12));
 					    var encoded = base64ToBytes(dataB64);
 					
 					    return window.crypto.subtle.encrypt(
 					        {
-					            name: "AES-CBC",
-					            iv: iv
+					            name: "AES-GCM",
+					            iv: iv,
+					            tagLength: 128
 					        },
 					        cryptoKey,
 					        encoded
-					    );
+					    ).then(function (ciphered) {
+							var cipheredWithIv = new Uint8Array(iv.length + ciphered.byteLength);
+							cipheredWithIv.set(iv, 0);
+							cipheredWithIv.set(new Uint8Array(ciphered), iv.length);
+							return cipheredWithIv.buffer;
+						});
 					}).then(function (ciphered) {
 						let cipheredDataB64 = arrayBufferToBase64(ciphered);
 						sendData(cipheredDataB64, fileId, httpRequest, errorCallback);
@@ -5408,38 +5409,39 @@ var AutoScript = ( function ( window, undefined ) {
 				var config = decipherConfig;
 				
 				var key = base64ToBytes(config.key);
-				var iv = base64ToBytes(config.iv);
 				
 				var decipheredDatas = new Array();
 				
-				decipherDataAndProcessResult(cipheredDatas, decipheredDatas, key, iv, successCallback, errorCallback);
+				decipherDataAndProcessResult(cipheredDatas, decipheredDatas, key, successCallback, errorCallback);
 			}
 			
-			function decipherDataAndProcessResult(cipheredDatas, decipheredDatas, key, iv, successCallback, errorCallback) {
+			function decipherDataAndProcessResult(cipheredDatas, decipheredDatas, key, successCallback, errorCallback) {
 	
 				// Procesamos el siguiente dato sin descifrar
 				var cipheredDataB64 = cipheredDatas[decipheredDatas.length];
 				
 				var ciphered = base64ToBytes(fromBase64UrlSaveToBase64(cipheredDataB64));
+				var iv = ciphered.slice(0, 12);
+				var encryptedData = ciphered.slice(12);
 				var c = window.crypto.subtle;
 
 				c.importKey(
 					"raw",
 					key,
 					{
-						name: "AES-CBC",
-						length: 256
+						name: "AES-GCM"
 					},
 					false,
 					["encrypt", "decrypt"]
 				).then(function(cryptoKey) {
 					return c.decrypt(
 						{
-							name: "AES-CBC",
-							iv: iv
+							name: "AES-GCM",
+							iv: iv,
+							tagLength: 128
 						},
 						cryptoKey,
-						ciphered
+						encryptedData
 					);
 				}).then(function(deciphered) {
 					decipheredDatas.push(arrayBufferToBase64(deciphered));
@@ -5450,7 +5452,7 @@ var AutoScript = ( function ( window, undefined ) {
 						processSuccessResult(decipheredDatas, successCallback);
 					}
 					else {
-						decipherDataAndProcessResult(cipheredDatas, decipheredDatas, key, iv, successCallback, errorCallback);
+						decipherDataAndProcessResult(cipheredDatas, decipheredDatas, key, successCallback, errorCallback);
 					}
 				}).catch(function(error) {
 					console.log("Error en el descifrado de la respuesta: " + error);

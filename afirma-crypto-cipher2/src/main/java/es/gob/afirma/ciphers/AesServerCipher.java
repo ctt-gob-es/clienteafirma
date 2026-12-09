@@ -6,12 +6,13 @@ import java.security.GeneralSecurityException;
 import java.security.InvalidAlgorithmParameterException;
 import java.security.InvalidKeyException;
 import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
 
 import javax.crypto.BadPaddingException;
 import javax.crypto.Cipher;
 import javax.crypto.IllegalBlockSizeException;
 import javax.crypto.NoSuchPaddingException;
-import javax.crypto.spec.IvParameterSpec;
+import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
 import org.json.JSONException;
@@ -24,8 +25,13 @@ import es.gob.afirma.core.misc.Base64;
  */
 public class AesServerCipher implements ServerCipher {
 
+	private static final String ALGORITHM_AES_GCM = "AES-GCM"; //$NON-NLS-1$
+	private static final String TRANSFORMATION_AES_GCM = "AES/GCM/NoPadding"; //$NON-NLS-1$
+	private static final int GCM_IV_LENGTH = 12;
+	private static final int GCM_TAG_LENGTH = 128;
+	private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+
 	private final byte[] key;
-	private final byte[] iv;
 
 	private final ServerCipher legacyDecipher;
 
@@ -34,10 +40,11 @@ public class AesServerCipher implements ServerCipher {
 		final JSONObject json = new JSONObject(cipherConfig);
 
 		final String cipherKey = json.getString("key"); //$NON-NLS-1$
-		final String cipherIv = json.getString("iv"); //$NON-NLS-1$
 
 		this.key = cipherKey != null ? Base64.decode(cipherKey) : null;
-		this.iv = cipherIv != null ? Base64.decode(cipherIv) : null;
+		if (!ALGORITHM_AES_GCM.equals(json.getString("algo"))) { //$NON-NLS-1$
+			throw new JSONException("No se admite el algoritmo AES indicado."); //$NON-NLS-1$
+		}
 
 		final String legacyDesKey = json.getString("legacydes"); //$NON-NLS-1$
 		this.legacyDecipher = legacyDesKey != null
@@ -45,9 +52,8 @@ public class AesServerCipher implements ServerCipher {
 			: null;
 	}
 
-	public AesServerCipher(final byte[] key, final byte[] iv) throws JSONException {
+	public AesServerCipher(final byte[] key) {
 		this.key = key;
-		this.iv = iv;
 		this.legacyDecipher = null;
 	}
 
@@ -71,9 +77,18 @@ public class AesServerCipher implements ServerCipher {
 
 		byte[] decipheredData;
 		try {
-			final Cipher cipher = Cipher.getInstance("AES/CBC/PKCS5Padding"); //$NON-NLS-1$
-			cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(this.key, "AES"), new IvParameterSpec(this.iv)); //$NON-NLS-1$
-			decipheredData = cipher.doFinal(Base64.decode(dataB64));
+			final byte[] cipheredData = Base64.decode(dataB64);
+			if (cipheredData.length < GCM_IV_LENGTH + GCM_TAG_LENGTH / 8) {
+				throw new IOException("Los datos cifrados AES-GCM estan incompletos."); //$NON-NLS-1$
+			}
+			final byte[] cipherIv = new byte[GCM_IV_LENGTH];
+			System.arraycopy(cipheredData, 0, cipherIv, 0, GCM_IV_LENGTH);
+			final byte[] encryptedData = new byte[cipheredData.length - GCM_IV_LENGTH];
+			System.arraycopy(cipheredData, GCM_IV_LENGTH, encryptedData, 0, encryptedData.length);
+
+			final Cipher cipher = Cipher.getInstance(TRANSFORMATION_AES_GCM);
+			initCipher(cipher, Cipher.DECRYPT_MODE, cipherIv);
+			decipheredData = cipher.doFinal(encryptedData);
 		}
 		catch (final Exception e) {
 			// Si se definio un metodo alternativo de descifrado, se utilizara, aunque en caso de error, se devolvera
@@ -97,10 +112,22 @@ public class AesServerCipher implements ServerCipher {
 														InvalidKeyException, InvalidAlgorithmParameterException,
 														IllegalBlockSizeException, BadPaddingException {
 
-		final Cipher cipher = Cipher.getInstance("AES/CBC/PKCS5Padding"); //$NON-NLS-1$
-		cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(this.key, "AES"), new IvParameterSpec(this.iv)); //$NON-NLS-1$
-		final byte[] cipheredData = cipher.doFinal(data);
+		final byte[] cipherIv = new byte[GCM_IV_LENGTH];
+		SECURE_RANDOM.nextBytes(cipherIv);
+
+		final Cipher cipher = Cipher.getInstance(TRANSFORMATION_AES_GCM);
+		initCipher(cipher, Cipher.ENCRYPT_MODE, cipherIv);
+		final byte[] encryptedData = cipher.doFinal(data);
+		final byte[] cipheredData = new byte[cipherIv.length + encryptedData.length];
+		System.arraycopy(cipherIv, 0, cipheredData, 0, cipherIv.length);
+		System.arraycopy(encryptedData, 0, cipheredData, cipherIv.length, encryptedData.length);
 
 		return Base64.encode(cipheredData, true);
+	}
+
+	private void initCipher(final Cipher cipher, final int mode, final byte[] cipherIv)
+			throws InvalidKeyException, InvalidAlgorithmParameterException {
+		final SecretKeySpec secretKey = new SecretKeySpec(this.key, "AES"); //$NON-NLS-1$
+		cipher.init(mode, secretKey, new GCMParameterSpec(GCM_TAG_LENGTH, cipherIv));
 	}
 }

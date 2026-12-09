@@ -30,6 +30,7 @@ import es.gob.afirma.keystores.mozilla.MozillaKeyStoreUtilities;
 import es.gob.afirma.keystores.mozilla.MozillaKeyStoreUtilitiesWindows;
 import es.gob.afirma.keystores.mozilla.MozillaProfile;
 import es.gob.afirma.standalone.configurator.common.ConfiguratorUtil;
+import es.gob.afirma.standalone.configurator.common.FirefoxCertUtil;
 
 /** Configurador para instalar un certificado SSL de confianza en Mozilla NSS.
  * @author Tom&aacute;s Garc&iacute;a-Mer&aacute;s.
@@ -37,9 +38,6 @@ import es.gob.afirma.standalone.configurator.common.ConfiguratorUtil;
 final class ConfiguratorFirefoxWindows {
 
 	private static final String FILE_AUTOFIRMA_CERTIFICATE = "Autofirma_ROOT.cer"; //$NON-NLS-1$
-	private static final String CERTUTIL_DIR = "certutil"; //$NON-NLS-1$
-	private static final String CERTUTIL_EXE = "certutil.exe"; //$NON-NLS-1$
-	private static final String CERTUTIL_RESOURCE = "/windows/certutil.windows.zip"; //$NON-NLS-1$
 
 	/** Nombre del usuario por defecto en Windows. Este usuario es el que se usa como base para
 	 * crear nuevos usuarios y no se deber&iacute;a tocar. */
@@ -204,7 +202,8 @@ final class ConfiguratorFirefoxWindows {
 	 * @throws IOException Cuando hay un problema con el ejecutable CertUtil. */
 	private static void checkCertUtil(final File appDir) throws IOException {
 
-		final File certUtilFile = new File(appDir, CERTUTIL_DIR + File.separator + CERTUTIL_EXE);
+		final File certUtilFile = new File(appDir,
+				FirefoxCertUtil.WINDOWS_DIRECTORY + File.separator + FirefoxCertUtil.WINDOWS_EXECUTABLE);
 
 		if (!certUtilFile.isFile()) {
 			throw new IOException("No se encuentra el ejecutable CertUtil"); //$NON-NLS-1$
@@ -226,7 +225,8 @@ final class ConfiguratorFirefoxWindows {
 			                                    		throws GeneralSecurityException {
 
 		final File certutilExe =
-				new File(appDir, CERTUTIL_DIR + File.separator + CERTUTIL_EXE);
+				new File(appDir,
+						FirefoxCertUtil.WINDOWS_DIRECTORY + File.separator + FirefoxCertUtil.WINDOWS_EXECUTABLE);
 
 		if (ConfiguratorFirefoxCommon.isNssDbPasswordProtected(certutilExe.getAbsolutePath(), profile.getProfileDir())) {
 			LOGGER.info("Omitimos la instalacion en el perfil " + profile.getName() //$NON-NLS-1$
@@ -280,7 +280,8 @@ final class ConfiguratorFirefoxWindows {
 	private static void uninstallCACertFromMozillaKeyStore(final File appDir, final MozillaProfile profile)
 			throws GeneralSecurityException {
 
-		final File certutilFile = new File(appDir, CERTUTIL_DIR + File.separator + CERTUTIL_EXE);
+		final File certutilFile = new File(appDir,
+				FirefoxCertUtil.WINDOWS_DIRECTORY + File.separator + FirefoxCertUtil.WINDOWS_EXECUTABLE);
 
 		// Si en el directorio del perfil existe el fichero pkcs11.txt entonces se trata
 		// de un almacen de certificados SQL
@@ -381,10 +382,7 @@ final class ConfiguratorFirefoxWindows {
 	 * @throws IOException Cuando no ha sido posible copiar certutil.
 	 */
 	private static void copyCertUtilToDisk(final File targetDir) throws IOException {
-		final File certutil = new File(targetDir, CERTUTIL_DIR);
-		if (!certutil.exists()) {
-			ConfiguratorUtil.uncompressResource(CERTUTIL_RESOURCE, targetDir);
-		}
+		FirefoxCertUtil.prepareWindowsCertUtil(targetDir);
 	}
 
 	/**

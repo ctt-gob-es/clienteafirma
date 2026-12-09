@@ -58,8 +58,6 @@ final class TrustedCertificatesPanel extends JPanel  {
 	List<X509Certificate> savedCerts = new ArrayList<>();
 	private boolean noCerts = true;
 
-	static final String TRUSTED_KS_PWD = "changeit"; //$NON-NLS-1$
-
 	void createUI() {
 
 		setLayout(new GridBagLayout());
@@ -230,8 +228,9 @@ final class TrustedCertificatesPanel extends JPanel  {
     }
 
     /**
-     * Elimina el certificado indicado por par&aacute;metro del almac&eacute;n de confianza de Autofirma
-     * @param x509Certificate Certificado a eliminar
+     * Elimina el certificado indicado por par&aacute;metro del almac&eacute;n de
+	 * confianza de la aplicaci&oacute;n.
+	 * @param certIdx &Iacute;ndice del certificado a eliminar.
      */
     private void deleteCert(final int certIdx) {
 

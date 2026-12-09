@@ -9,6 +9,7 @@
 
 package es.gob.afirma.core.misc;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -18,8 +19,10 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.logging.Logger;
+import java.util.zip.ZipEntry;
 import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
+import java.util.zip.ZipInputStream;
 
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
@@ -50,7 +53,7 @@ public final class OfficeAnalizer {
     /** Descripciones de fichero asignadas a cada uno de los mimetypes. */
     private static final Map<String, String> FILE_DESCRIPTIONS = new HashMap<>();
 
-    private static final long THRESHOLD_FILE_SIZE = 1000000000; // 1 GB
+    private static final long THRESHOLD_FILE_SIZE = 100000000; // 100 MB
 
     static {
         // MimeTypes reconocidos del formato OOXML
@@ -261,46 +264,81 @@ public final class OfficeAnalizer {
         return FILE_DESCRIPTIONS.get(mimetype);
     }
 
-    /** Indica si un fichero tiene la estructura de un documento OOXML.
+    /**
+     * Indica si un fichero contiene las entradas b&aacute;sicas de un documento OOXML.
      * @param document Fichero a analizar.
-     * @return Devuelve <code>true</code> si el fichero era un OOXML,
-     * <code>false</code> en caso de no serlo o no poder comprobarlo. */
+     * @return Devuelve <code>true</code> si contiene las entradas principales,
+     * <code>false</code> si no las contiene, excede el tama&ntilde;o permitido o no puede comprobarse.
+     */
     public static boolean isOOXMLDocument(final byte[] document) {
-    	boolean result;
-    	File tempFile = null;
-    	try {
-        	if (document.length >= THRESHOLD_FILE_SIZE) {
-        		throw new IOException("El archivo tiene un tamano superior al permitido."); //$NON-NLS-1$
-        	}
-    		tempFile = AOFileUtils.createTempFile(document);
-			try (final ZipFile zipFile = new ZipFile(tempFile)) {
-				result = isOOXMLFile(zipFile);
-			}
-    	}
-    	catch (final Exception e) {
-    		result = false;
-		}
+        if (document == null || document.length >= THRESHOLD_FILE_SIZE || !hasZipLocalFileHeader(document)) {
+            return false;
+        }
 
-    	if (tempFile != null) {
-    		try {
-				Files.delete(tempFile.toPath());
-			} catch (final IOException e) {
-				LOGGER.warning("No se ha podido eliminar el fichero temporal:  " + e); //$NON-NLS-1$
-			}
-    	}
-    	return result;
+        final Set<String> missingEntries = new HashSet<>();
+        missingEntries.add("[Content_Types].xml"); //$NON-NLS-1$
+        missingEntries.add("_rels/.rels"); //$NON-NLS-1$
+        missingEntries.add("docProps/app.xml"); //$NON-NLS-1$
+        missingEntries.add("docProps/core.xml"); //$NON-NLS-1$
+
+        final byte[] buffer = new byte[8192];
+        long uncompressedSize = 0;
+        ZipEntry entry;
+        try (final ZipInputStream zipIs = new ZipInputStream(new ByteArrayInputStream(document))) {
+            while (!missingEntries.isEmpty() && (entry = zipIs.getNextEntry()) != null) {
+                if (entry.getSize() > THRESHOLD_FILE_SIZE - uncompressedSize) {
+                    return false;
+                }
+
+                missingEntries.remove(entry.getName().replace('\\', '/'));
+                if (missingEntries.isEmpty()) {
+                    return true;
+                }
+
+                int bytesRead;
+                while ((bytesRead = zipIs.read(buffer)) != -1) {
+                    uncompressedSize += bytesRead;
+                    if (uncompressedSize > THRESHOLD_FILE_SIZE) {
+                        return false;
+                    }
+                }
+            }
+        }
+        catch (final IOException e) {
+            LOGGER.warning("No se ha podido analizar la estructura ZIP del documento OOXML: " + e); //$NON-NLS-1$
+            return false;
+        }
+        return false;
     }
 
-    /** Indica si un fichero Zip tiene la estructura de un documento OOXML
+    private static boolean hasZipLocalFileHeader(final byte[] document) {
+        return document != null && document.length >= 4
+                && document[0] == (byte) 0x50 && document[1] == (byte) 0x4B
+                && document[2] == (byte) 0x03 && document[3] == (byte) 0x04;
+    }
+
+    /**
+     * Indica si un fichero Zip tiene la estructura de un documento OOXML
      * soportado.
      * @param zipFile Fichero Zip que deseamos comprobar.
      * @return Devuelve <code>true</code> si el fichero era un OOXML soportado, <code>false</code> en caso contrario.
-     * @throws IOException Error en el tama&ntilde;o permitido del archivo */
+     * @throws IOException Error en el tama&ntilde;o permitido del archivo.
+     */
     private static boolean isOOXMLFile(final ZipFile zipFile) throws IOException {
         // Comprobamos si estan todos los ficheros principales del documento
-        return zipFile.getEntry("[Content_Types].xml") != null && zipFile.getEntry("_rels/.rels") != null //$NON-NLS-1$ //$NON-NLS-2$
-               && zipFile.getEntry("docProps/app.xml") != null //$NON-NLS-1$
-               && zipFile.getEntry("docProps/core.xml") != null; //$NON-NLS-1$
+        if (zipFile.getEntry("[Content_Types].xml") == null) { //$NON-NLS-1$
+            return false;
+        }
+        if (zipFile.getEntry("_rels/.rels") == null && zipFile.getEntry("_rels\\.rels") == null) { //$NON-NLS-1$ //$NON-NLS-2$
+            return false;
+        }
+        if (zipFile.getEntry("docProps/app.xml") == null && zipFile.getEntry("docProps\\app.xml") == null) { //$NON-NLS-1$ //$NON-NLS-2$
+            return false;
+        }
+        if (zipFile.getEntry("docProps/core.xml") == null && zipFile.getEntry("docProps\\core.xml") == null) { //$NON-NLS-1$ //$NON-NLS-2$
+            return false;
+        }
+        return true;
     }
 
     /** Recupera el MimeType del XML "[Content_Type].xml" de un OOXML. Si el
@@ -353,35 +391,54 @@ public final class OfficeAnalizer {
         return null;
     }
 
-    /** Indica si un fichero tiene la estructura de un documento ODF.
+    /**
+     * Indica si un fichero tiene la estructura de un documento ODF.
      * @param document Fichero a analizar.
-     * @return Devuelve <code>true</code> si el fichero era un ODF,
-     * <code>false</code> en caso de no serlo o no poder comprobarlo.
-     * @throws IOException Si ocurren problemas leyendo el fichero. */
+     * @return Devuelve <code>true</code> si contiene las entradas principales,
+     * <code>false</code> si no las contiene, excede el tama&ntilde;o permitido o no puede comprobarse.
+     * @throws IOException Si ocurren problemas leyendo el fichero.
+     */
     public static boolean isODFDocument(final byte[] document) throws IOException {
-    	boolean result;
-    	File tempFile = null;
-    	try {
-        	if (document.length >= THRESHOLD_FILE_SIZE) {
-        		throw new IOException("El archivo tiene un tamano superior al permitido."); //$NON-NLS-1$
-        	}
-    		tempFile = AOFileUtils.createTempFile(document);
-			try (final ZipFile zipFile = new ZipFile(tempFile)) {
-				result = isODFFile(zipFile);
-			}
-    	}
-    	catch (final Exception e) {
-    		result = false;
-		}
+        if (document == null || document.length >= THRESHOLD_FILE_SIZE || !hasZipLocalFileHeader(document)) {
+            return false;
+        }
 
-    	if (tempFile != null) {
-    		try {
-				Files.delete(tempFile.toPath());
-			} catch (final IOException e) {
-				LOGGER.warning("No se ha podido eliminar el fichero temporal:  " + e); //$NON-NLS-1$
-			}
-    	}
-    	return result;
+        final Set<String> missingEntries = new HashSet<>();
+        missingEntries.add("mimetype"); //$NON-NLS-1$
+        missingEntries.add("content.xml"); //$NON-NLS-1$
+        missingEntries.add("meta.xml"); //$NON-NLS-1$
+        missingEntries.add("settings.xml"); //$NON-NLS-1$
+        missingEntries.add("styles.xml"); //$NON-NLS-1$
+        missingEntries.add("META-INF/manifest.xml"); //$NON-NLS-1$
+
+        final byte[] buffer = new byte[8192];
+        long uncompressedSize = 0;
+        ZipEntry entry;
+        try (final ZipInputStream zipIs = new ZipInputStream(new ByteArrayInputStream(document))) {
+            while (!missingEntries.isEmpty() && (entry = zipIs.getNextEntry()) != null) {
+                if (entry.getSize() > THRESHOLD_FILE_SIZE - uncompressedSize) {
+                    return false;
+                }
+
+                missingEntries.remove(entry.getName().replace('\\', '/'));
+                if (missingEntries.isEmpty()) {
+                    return true;
+                }
+
+                int bytesRead;
+                while ((bytesRead = zipIs.read(buffer)) != -1) {
+                    uncompressedSize += bytesRead;
+                    if (uncompressedSize > THRESHOLD_FILE_SIZE) {
+                        return false;
+                    }
+                }
+            }
+        }
+        catch (final IOException e) {
+            LOGGER.warning("No se ha podido analizar la estructura ZIP del documento ODF: " + e); //$NON-NLS-1$
+            return false;
+        }
+        return false;
     }
 
     /** Indica si un fichero Zip tiene la estructura de un documento ODF
@@ -391,8 +448,6 @@ public final class OfficeAnalizer {
      * @throws IOException Error en el tama&ntilde;o permitido del archivo */
     private static boolean isODFFile(final ZipFile zipFile) throws IOException {
         // Comprobamos si estan todos los ficheros principales del documento
-    	// Se separan las comprobaciones en varios if para no tener una sola
-    	// sentencia condicional muy larga
     	if (zipFile.getEntry("mimetype") == null) { //$NON-NLS-1$
     		return false;
     	}
@@ -408,7 +463,7 @@ public final class OfficeAnalizer {
     	if (zipFile.getEntry("styles.xml") == null) { //$NON-NLS-1$
     		return false;
     	}
-    	if (zipFile.getEntry("META-INF/manifest.xml") == null) { //$NON-NLS-1$
+    	if (zipFile.getEntry("META-INF/manifest.xml") == null && zipFile.getEntry("META-INF\\manifest.xml") == null) { //$NON-NLS-1$ //$NON-NLS-2$
     		return false;
     	}
     	return true;

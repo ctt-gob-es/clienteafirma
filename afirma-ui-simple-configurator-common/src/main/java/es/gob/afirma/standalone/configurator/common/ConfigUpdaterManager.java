@@ -95,7 +95,6 @@ public class ConfigUpdaterManager {
 	/**
 	 * Importa las preferencias contenidas en el archivo indicado por par&aacute;metro.
 	 * @param configData Datos del archivo de configuraci&oacute;n.
-	 * @param configPath Ruta del fichero de configuraci&oacute;n.
 	 * @throws InvalidPreferencesFileException Si el formato del fichero de configuraci&oacute;n no era v&aacute;lido.
 	 * @throws BackingStoreException Si No se puede importar la configuraci&oacute;n.
 	 */

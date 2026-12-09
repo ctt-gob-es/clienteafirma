@@ -42,11 +42,11 @@ final class TempStoreFileSystem implements TempStore {
 	private static final MessageDigest MD;
 	static {
 		try {
-			MD = MessageDigest.getInstance("SHA-1"); //$NON-NLS-1$
+			MD = MessageDigest.getInstance("SHA-256"); //$NON-NLS-1$
 		}
 		catch (final Exception e) {
 			throw new IllegalStateException(
-				"No se ha podido cargar el motor de huellas para SHA-1: " + e, e //$NON-NLS-1$
+				"No se ha podido cargar el motor de huellas para SHA-256: " + e, e //$NON-NLS-1$
 			);
 		}
 

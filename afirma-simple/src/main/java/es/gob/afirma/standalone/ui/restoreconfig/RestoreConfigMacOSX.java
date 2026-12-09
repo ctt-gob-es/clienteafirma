@@ -41,10 +41,11 @@ import es.gob.afirma.core.ui.AOUIFactory;
 import es.gob.afirma.keystores.mozilla.MozillaProfile;
 import es.gob.afirma.standalone.DesktopUtil;
 import es.gob.afirma.standalone.SimpleAfirmaMessages;
+import es.gob.afirma.standalone.configurator.common.CertUtil;
+import es.gob.afirma.standalone.configurator.common.CertUtil.CertPack;
 import es.gob.afirma.standalone.configurator.common.ConfiguratorUtil;
+import es.gob.afirma.standalone.configurator.common.UnixUtils;
 import es.gob.afirma.standalone.so.macos.ShellScript;
-import es.gob.afirma.standalone.so.macos.UnixUtils;
-import es.gob.afirma.standalone.ui.restoreconfig.CertUtil.CertPack;
 
 /**
  * Clase que contiene la l&oacute;gica para realizar las tareas de restauraci&oacute;n
@@ -88,8 +89,9 @@ final class RestoreConfigMacOSX implements RestoreConfig {
 
 			// Creamos el directorio con permisos para despues poder crear subdirectorios desde la propia aplicacion
 			try {
-				final Set<PosixFilePermission> ownerWritable = PosixFilePermissions.fromString("rwxrwxr-x"); //$NON-NLS-1$
+				final Set<PosixFilePermission> ownerWritable = PosixFilePermissions.fromString("rwx------"); //$NON-NLS-1$
 				final FileAttribute<?> permissions = PosixFilePermissions.asFileAttribute(ownerWritable);
+				UnixUtils.addAllOwnerPermissionsToFile(appDir);
 				Files.createDirectories(appDir.toPath(), permissions);
 			}
 			catch (final Exception e) {
@@ -247,7 +249,7 @@ final class RestoreConfigMacOSX implements RestoreConfig {
 
 		// Ejecutamos el script de inmediato porque necesitamos estos permisos para seguir. Despues se ejecutara
 		// de nuevo con el resto de comandos
-		UnixUtils.addAllPermissionsToFile(this.scriptFile);
+		UnixUtils.addAllOwnerPermissionsToFile(this.scriptFile);
 	}
 
 	/**
@@ -453,9 +455,13 @@ final class RestoreConfigMacOSX implements RestoreConfig {
 		configPanel.appendMessage(SimpleAfirmaMessages.getString("RestoreConfigMacOSX.5")); //$NON-NLS-1$
 
 		// Generamos los certificados de CA y SSL
-		final CertPack certPack = CertUtil.getCertPackForLocalhostSsl(
+		final CertPack certPack = CertUtil.getCertPackForHostSsl(
 				ConfiguratorUtil.CERT_ALIAS,
-				KS_PASSWORD);
+				KS_PASSWORD,
+				CERT_CN,
+				CERT_CN,
+				new String[0],
+				CertUtil.ROOT_CERTIFICATE_PRINCIPAL);
 
 		// Eliminamos anteriores copias de los ficheros y los volvemos a generar
 		deleteFile(certFiles.getSslRootFile());

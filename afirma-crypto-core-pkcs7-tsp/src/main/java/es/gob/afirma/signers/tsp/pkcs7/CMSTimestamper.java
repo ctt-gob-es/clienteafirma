@@ -97,7 +97,10 @@ public final class CMSTimestamper {
 
     private boolean verifyHostname = true;
 
-    /** Construye un estampador de sellos de tiempo para estructuras CMS y CAdES.
+	private boolean verifyRemoteHost = true;
+
+
+	/** Construye un estampador de sellos de tiempo para estructuras CMS y CAdES.
      * @param requireCert <code>true</code> si la TSA requiere certificado, <code>false</code> en caso contrario.
      * @param policy OID de la pol&iacute;tica de sellado de tiempo.
      * @param tsa URL de la autoridad de sellado de tiempo.
@@ -193,6 +196,16 @@ public final class CMSTimestamper {
 		);
     }
 
+	/**
+	 * Indica si debe verififarse el host desde el que se obtiene el sello de tiempo (nombre de host y
+	 * uso de certificado de confianza
+	 * de confianza). Por defecto es {@code true}.
+	 * @param verifyRemoteHost Host de pruebas.
+	 */
+	public void setVerifyRemoteHost(final boolean verifyRemoteHost) {
+		this.verifyRemoteHost = verifyRemoteHost;
+	}
+
     /** A&ntilde;ade un sello de tiempo a las firmas encontradas dentro de una estructura PKCS#7.
      * @param pkcs7 Estructura que contiene las firmas a estampar un sello de tiempo
      * @param hashAlgorithm Algoritmo de huella digital a usar en los sellos de tiempo (si se indica <code>null</code> se usa SHA-1)
@@ -249,8 +262,6 @@ public final class CMSTimestamper {
         }
 
         return CMSSignedData.replaceSigners(signedData, new SignerInformationStore(vNewSigners)).getEncoded();
-
-
     }
 
     private byte[] getTSAResponse(final byte[] request) throws IOException {
@@ -446,6 +457,9 @@ public final class CMSTimestamper {
     			throw new IOException("Error obteniendo el almacen de confianza con los certificados de CA con los que se configuro la SSL: " + e, e); //$NON-NLS-1$
 			}
     	}
+		else if (!this.verifyRemoteHost) {
+			trustManagers = null;
+		}
     	else {
     		trustManagers = new TrustManager[] {
     			new X509TrustManager() {

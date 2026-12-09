@@ -159,6 +159,7 @@ public class CustomUriDereferencer implements URIDereferencer {
 				Logger.getLogger("es.gob.afirma").warning( //$NON-NLS-1$
 						"Se ha pedido dereferenciar una URI externa. Bloqueamos la operacion: "  //$NON-NLS-1$
 								+ LoggerUtil.getTrimStr(uri));
+				throw new URIReferenceException("Se ha pedido dereferenciar una URI externa. Bloqueamos la operacion", e);
 			}
 
 			final Attr uriAttr = (Attr) ((DOMURIReference)domRef).getHere();

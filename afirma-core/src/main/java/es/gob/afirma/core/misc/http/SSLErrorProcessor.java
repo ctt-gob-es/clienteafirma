@@ -40,8 +40,6 @@ public class SSLErrorProcessor implements HttpErrorProcessor {
 
 	private boolean blockAutoImportTrustedCerts = false;
 
-	static final String TRUSTED_KS_PWD = "changeit"; //$NON-NLS-1$
-
 	private boolean initialized = false;
 	private boolean cancelled = false;
 	private static boolean previouslyCancelled = false;

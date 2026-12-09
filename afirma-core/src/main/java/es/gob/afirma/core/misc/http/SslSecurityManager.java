@@ -64,7 +64,7 @@ public final class SslSecurityManager {
 	private static final String KEYSTORE_TYPE = "javax.net.ssl.keyStoreType"; //$NON-NLS-1$
 	private static final String KEYSTORE_DEFAULT_TYPE = "JKS"; //$NON-NLS-1$
 
-	private static final String SSL_CONTEXT = "SSL";//$NON-NLS-1$
+	private static final String SSL_CONTEXT = "TLSv1.2";//$NON-NLS-1$
 
 	private static final HostnameVerifier DEFAULT_HOSTNAME_VERIFIER = HttpsURLConnection.getDefaultHostnameVerifier();
 	private static final SSLSocketFactory DEFAULT_SSL_SOCKET_FACTORY = HttpsURLConnection.getDefaultSSLSocketFactory();
@@ -164,7 +164,7 @@ public final class SslSecurityManager {
 	}
 
 	/** Devuelve un KeyManager a utilizar cuando se desea deshabilitar las comprobaciones de certificados en las conexiones SSL.
-	 * @param keyManagerKeyStore <code>KeyStore</code> para el <code>KeyManager</code> SSL.
+	 * @param sslKeyStore <code>KeyStore</code> para el <code>KeyManager</code> SSL.
 	 * @param sslKeyStorePasswordCallback <code>PasswordCallback</code> con las contrase&ntilde;as para el
 	 *                                    <code>KeyStore</code> para el <code>KeyManager</code> SSL.
 	 * @return KeyManager[] Se genera un KeyManager[] utilizando el keystore almacenado en las propiedades del sistema.
@@ -274,7 +274,7 @@ public final class SslSecurityManager {
 
 		LOGGER.info("Se configura el almacen de confianza de Autofirma"); //$NON-NLS-1$
 
-		final SSLContext sslContext = SSLContext.getInstance("SSL"); //$NON-NLS-1$
+		final SSLContext sslContext = SSLContext.getInstance(SSL_CONTEXT);
 		sslContext.init(null, new TrustManager[] { trustManager }, secureRandom);
 
 		HttpsURLConnection.setDefaultSSLSocketFactory(sslContext.getSocketFactory());

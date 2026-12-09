@@ -20,6 +20,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import javax.xml.crypto.URIDereferencer;
+import javax.xml.crypto.dsig.Transform;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.ParserConfigurationException;
 
@@ -43,7 +44,8 @@ import es.gob.afirma.signers.xml.Utils;
 import es.gob.afirma.signers.xml.XMLConstants;
 import es.gob.afirma.signers.xml.XmlDSigProviderHelper;
 
-/** Manejador de firmas XML XAdES
+/**
+ * Manejador de firmas XML XAdES
  * <p>Soporta XAdES-BES, XAdES-EPES y Baseline B-LEVEL.</p>
  * <p>
  *  Debido a errores en algunas versiones del entorno de ejecuci&oacute;n de Java, esta clase puede generar ocasionalmente
@@ -258,7 +260,8 @@ import es.gob.afirma.signers.xml.XmlDSigProviderHelper;
  *    (<code>URI=""</code>), lo cual indica que la firma aplica a la totalidad del documento original.
  *   </p>
  *  </dd>
- * </dl> */
+ * </dl>
+ */
 public final class AOXAdESSigner implements AOSigner, OptionalDataInterface {
 
     static final Logger LOGGER = Logger.getLogger("es.gob.afirma"); //$NON-NLS-1$
@@ -280,7 +283,8 @@ public final class AOXAdESSigner implements AOSigner, OptionalDataInterface {
     	XmlDSigProviderHelper.configureXmlDSigProvider();
     }
 
-    /** Firma datos en formato XAdES.
+    /**
+	 * Firma datos en formato XAdES.
      * <p>
      * Este m&eacute;todo, al firmar un XML, firmas tambi&eacute;n sus hojas de estilo XSL asociadas, siguiendo el siguiente criterio:
      * <ul>
@@ -383,7 +387,8 @@ public final class AOXAdESSigner implements AOSigner, OptionalDataInterface {
      * @param certChain Cadena de certificados del cliente
      * @param xParams Par&aacute;metros adicionales para la firma (<a href="doc-files/extraparams.html">detalle</a>)
      * @return Firma en formato XAdES
-     * @throws AOException Cuando ocurre cualquier problema durante el proceso */
+     * @throws AOException Cuando ocurre cualquier problema durante el proceso
+	 */
     @Override
 	public byte[] sign(final byte[] data,
                        final String algorithm,
@@ -409,7 +414,8 @@ public final class AOXAdESSigner implements AOSigner, OptionalDataInterface {
     			);
     }
 
-    /** Comprueba si la firma es <i>internally detached</i>. Seg&uacute;n la definici&oacute;n del est&aacute;ndar:<br>
+    /**
+	 * Comprueba si la firma es <i>internally detached</i>. Seg&uacute;n la definici&oacute;n del est&aacute;ndar:<br>
      * <p><b><i>Signature, Detached</i></b></p>
      * <p><i>The signature is over content external to the Signature element,
      * and can be identified via a URI or transform. Consequently, the signature is "detached" from
@@ -423,7 +429,8 @@ public final class AOXAdESSigner implements AOSigner, OptionalDataInterface {
      * firma encontrada en el XML.</p>
      * @param element Elemento que contiene el nodo ra&iacute;z del documento que se
      *                quiere comprobar
-     * @return <code>true</code> si la firma es <i>detached</i>, <code>false</code> en caso contrario. */
+     * @return <code>true</code> si la firma es <i>detached</i>, <code>false</code> en caso contrario.
+	 */
     public static boolean isDetached(final Element element) {
 
     	// Obtenemos la primera firma encontrada en el elemento XML
@@ -440,7 +447,8 @@ public final class AOXAdESSigner implements AOSigner, OptionalDataInterface {
     	return XAdESUtil.isSignatureElementInternallyDetached(element, dataReferenceList);
     }
 
-	/** Comprueba si la firma es <i>externally detached</i>. Seg&uacute;n la definici&oacute;n del est&aacute;ndar:<br>
+	/**
+     * Comprueba si la firma es <i>externally detached</i>. Seg&uacute;n la definici&oacute;n del est&aacute;ndar:<br>
      * <p><b><i>Signature, Detached</i></b></p>
      * <p><i>The signature is over content external to the Signature element,
      * and can be identified via a URI or transform. Consequently, the signature is "detached" from
@@ -455,7 +463,8 @@ public final class AOXAdESSigner implements AOSigner, OptionalDataInterface {
      * @param element Elemento que contiene el nodo ra&iacute;z del documento que se
      *                quiere comprobar
      * @return {@code true} si la firma es <i>externally detached</i>, {@code false}
-     * en caso contrario. */
+     * en caso contrario.
+	 */
     public static boolean isExternallyDetached(final Element element) {
     	// Obtenemos la primera firma encontrada en el elemento XML
     	final Element signatureElement = XAdESUtil.getFirstSignatureElement(element);
@@ -471,7 +480,8 @@ public final class AOXAdESSigner implements AOSigner, OptionalDataInterface {
     	return XAdESUtil.isSignatureElementExternallyDetached(dataReferenceList);
     }
 
-    /** Comprueba si una firma de manifest. Seg&uacute;n la definici&oacute;n del est&aacute;ndar:<br>
+    /**
+	 * Comprueba si una firma de manifest. Seg&uacute;n la definici&oacute;n del est&aacute;ndar:<br>
      * <p><b><i>Signature, Detached</i></b></p>
      * <p><i>The signature is over content external to the Signature element,
      * and can be identified via a URI or transform. Consequently, the signature is "detached" from
@@ -482,7 +492,8 @@ public final class AOXAdESSigner implements AOSigner, OptionalDataInterface {
      * firma encontrada en el XML.</p>
      * @param element Elemento que contiene el nodo ra&iacute;z del documento que se
      *                quiere comprobar
-     * @return {@code true} si es una firma con <i>manifest</i>, {@code false} en caso contrario. */
+     * @return {@code true} si es una firma con <i>manifest</i>, {@code false} en caso contrario.
+	 */
     public static boolean isManifestSignature(final Element element) {
     	// Obtenemos la primera firma encontrada en el elemento XML
     	final Element signatureElement = XAdESUtil.getFirstSignatureElement(element);
@@ -498,7 +509,8 @@ public final class AOXAdESSigner implements AOSigner, OptionalDataInterface {
     	return XAdESUtil.isSignatureWithManifest(dataReferenceList);
     }
 
-	/** Comprueba si la firma es <i>enveloped</i>. Seg&uacute;n la definici&oacute;n del est&aacute;ndar:<br>
+	/**
+	 * Comprueba si la firma es <i>enveloped</i>. Seg&uacute;n la definici&oacute;n del est&aacute;ndar:<br>
      * <p><b><i>Signature, Enveloped</i></b></p>
      * <p><i>The signature is over the XML content that contains the signature as an element. The
      * content provides the root XMLdocument element. Obviously, enveloped signatures must take
@@ -517,7 +529,8 @@ public final class AOXAdESSigner implements AOSigner, OptionalDataInterface {
      * @param element Elemento que contiene el nodo ra&iacute;z del documento que se
      *        	      quiere comprobar
      * @return <code>true</code> cuando la firma es <i>enveloped</i>, <code>false</code> en caso
-     *         contrario. */
+     *         contrario.
+	 */
     public static boolean isEnveloped(final Element element) {
     	// Obtenemos la primera firma encontrada en el elemento XML
     	final Element signatureElement = XAdESUtil.getFirstSignatureElement(element);
@@ -1077,7 +1090,11 @@ public final class AOXAdESSigner implements AOSigner, OptionalDataInterface {
 	    		// Recogemos el identificador de la firma a la que se referencia (si
 	    		// no es contrafirma sera cadena vacia)
 	    		if (signature.getParentNode() != null && "CounterSignature".equals(signature.getParentNode().getLocalName())) { //$NON-NLS-1$
-	    			arrayRef.add(Utils.getCounterSignerReferenceId(signature, signDocument.getElementsByTagNameNS(XMLConstants.DSIGNNS, "SignatureValue"))); //$NON-NLS-1$
+				arrayRef.add(getCounterSignerReferenceId(
+						signature,
+						signDocument.getElementsByTagNameNS(XMLConstants.DSIGNNS, "SignatureValue"), //$NON-NLS-1$
+						signDocument
+				));
 	    		}
 	    		else {
 	    			arrayRef.add(""); //$NON-NLS-1$
@@ -1096,6 +1113,79 @@ public final class AOXAdESSigner implements AOSigner, OptionalDataInterface {
     		}
     	}
     	return new AOTreeModel(treeRoot);
+    }
+
+	/**
+	 * Obtiene el identificador de la firma a la que hace referencia una contrafirma.
+	 * @param signature Elemento de firma de la contrafirma.
+	 * @param signatureValues Listado de nodos SignatureValue del documento.
+	 * @param signDocument Documento XML de firma.
+	 * @return Identificador de la firma a la que hace referencia la contrafirma o cadena vac&iacute;a
+	 *         si no se ha podido determinar.
+	 */
+    private static String getCounterSignerReferenceId(
+            final Element signature,
+            final NodeList signatureValues,
+            final Document signDocument) {
+        final NodeList references = signature.getElementsByTagNameNS(XMLConstants.DSIGNNS, "Reference"); //$NON-NLS-1$
+        if (references.getLength() == 0) {
+            return ""; //$NON-NLS-1$
+        }
+
+        final Element reference = (Element) references.item(0);
+        final String uri = reference.getAttribute("URI"); //$NON-NLS-1$
+        if (uri.length() < 2 || uri.charAt(0) != '#') {
+            return ""; //$NON-NLS-1$
+        }
+
+        final String signatureValueReference = Utils.getCounterSignerReferenceId(signature, signatureValues);
+        if (!signatureValueReference.isEmpty()) {
+            return signatureValueReference;
+        }
+
+        final String targetId = uri.substring(1);
+        if (!hasSignatureValueXPathTransform(reference, targetId)) {
+            return ""; //$NON-NLS-1$
+        }
+
+        final NodeList signatures = signDocument.getElementsByTagNameNS(
+                XMLConstants.DSIGNNS,
+                XMLConstants.TAG_SIGNATURE
+        );
+        int matchingSignatures = 0;
+        for (int i = 0; i < signatures.getLength(); i++) {
+            if (targetId.equals(((Element) signatures.item(i)).getAttribute(XAdESConstants.ID_IDENTIFIER))) {
+                matchingSignatures++;
+            }
+        }
+        return matchingSignatures == 1 ? targetId : ""; //$NON-NLS-1$
+    }
+
+	/**
+	 * Comprueba si una referencia tiene una transformaci&oacute;n XPath que haga referencia al SignatureValue
+	 * de una firma concreta.
+	 * @param reference Referencia a comprobar.
+	 * @param targetId Identificador de la firma a la que se hace referencia.
+	 * @return {@code true} si la referencia tiene una transformaci&oacute;n XPath que haga
+	 * referencia al SignatureValue de la firma concreta, {@code false} en caso contrario.
+	 */
+    private static boolean hasSignatureValueXPathTransform(final Element reference, final String targetId) {
+        final NodeList transforms = reference.getElementsByTagNameNS(XMLConstants.DSIGNNS, "Transform"); //$NON-NLS-1$
+        for (int i = 0; i < transforms.getLength(); i++) {
+            final Element transform = (Element) transforms.item(i);
+            if (!Transform.XPATH.equals(transform.getAttribute("Algorithm"))) { //$NON-NLS-1$
+                continue;
+            }
+
+            final NodeList xpathExpressions = transform.getElementsByTagNameNS(XMLConstants.DSIGNNS, "XPath"); //$NON-NLS-1$
+            for (int j = 0; j < xpathExpressions.getLength(); j++) {
+                final String expression = xpathExpressions.item(j).getTextContent();
+                if (expression.contains("SignatureValue") && expression.contains(targetId)) { //$NON-NLS-1$
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** M&eacute;todo recursivo para la obtenci&oacute;n de la estructura de

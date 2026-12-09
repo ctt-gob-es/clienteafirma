@@ -25,6 +25,7 @@ import org.junit.Assert;
 import org.junit.Test;
 
 import es.gob.afirma.core.misc.AOUtil;
+import es.gob.afirma.core.misc.OfficeAnalizer;
 
 
 /** Comprueba la ejecuci&oacute;n de firmas electr&oacute;nicas ODF. */
@@ -78,6 +79,21 @@ public final class TestAOODFSignerTest {
      * @throws Exception En cualquier error. */
     public static void main(final String[] argc) throws Exception {
     	new TestAOODFSignerTest().firmaODF();
+    }
+
+    /** Comprueba la validacion basica de documentos ODF. */
+    @SuppressWarnings("static-method")
+    @Test
+    public void testOdfDocumentValidation() throws IOException {
+        final AOODFSigner signer = new AOODFSigner();
+        for (final byte[] odfData : DATA) {
+            Assert.assertTrue(OfficeAnalizer.isODFDocument(odfData));
+            Assert.assertTrue(signer.isValidDataFile(odfData));
+        }
+        Assert.assertFalse(OfficeAnalizer.isODFDocument(null));
+        Assert.assertFalse(OfficeAnalizer.isODFDocument(new byte[0]));
+        Assert.assertFalse(signer.isValidDataFile(null));
+        Assert.assertFalse(signer.isValidDataFile(new byte[] { 1, 2, 3 }));
     }
 
 	/**

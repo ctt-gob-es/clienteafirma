@@ -14,6 +14,7 @@ import es.gob.afirma.core.misc.LoggerUtil;
 import es.gob.afirma.keystores.mozilla.MozillaProfile;
 import es.gob.afirma.keystores.mozilla.ProfilesIni;
 import es.gob.afirma.standalone.configurator.common.ConfiguratorUtil;
+import es.gob.afirma.standalone.configurator.common.FirefoxCertUtil;
 
 import java.awt.*;
 import java.io.*;
@@ -22,8 +23,6 @@ import java.util.*;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
 
 
 /**Contiene la l&oacute;gica para realizar las tareas de restauraci&oacute;n
@@ -34,13 +33,8 @@ final class RestoreConfigFirefoxWindows {
 
 	private static final int TIMEOUT = 5000;
 
-	private static final String DIR_CERTUTIL = "certutil"; //$NON-NLS-1$
-
 	private static final String MOZILLA_PROFILES_RELATIVE_PATH;
 	private static String USERS_PATH;
-
-	private static final String CERTUTIL_EXE = "certutil.exe"; //$NON-NLS-1$
-	private static final String FILE_CERTUTIL = "/windows/certutil.windows.zip"; //$NON-NLS-1$
 
 	static {
 
@@ -292,7 +286,7 @@ final class RestoreConfigFirefoxWindows {
 	 * @param appConfigDir Directorio de instalaci&oacute;n de la aplicaci&oacute;n
 	 */
 	private static void deleteConfigDir(final File appConfigDir) {
-		RestoreConfigUtil.deleteDir(new File(appConfigDir, DIR_CERTUTIL));
+		RestoreConfigUtil.deleteDir(new File(appConfigDir, FirefoxCertUtil.WINDOWS_DIRECTORY));
 	}
 
 	/**
@@ -303,13 +297,7 @@ final class RestoreConfigFirefoxWindows {
 	 */
 	static File copyConfigurationFiles(final File workingDir) throws IOException {
 
-		final File certutil = new File(workingDir, DIR_CERTUTIL);
-		if (!certutil.exists()) {
-			uncompressCertUtil(workingDir);
-		}
-
-		final File certutilFile = new File(workingDir,
-				DIR_CERTUTIL + File.separator + CERTUTIL_EXE);
+		final File certutilFile = FirefoxCertUtil.prepareWindowsCertUtil(workingDir);
 
 		if (!certutilFile.isFile()) {
 			throw new IOException("No se encuentra el ejecutable CertUtil para la instalacion en Firefox"); //$NON-NLS-1$
@@ -320,43 +308,6 @@ final class RestoreConfigFirefoxWindows {
 		}
 
 		return certutilFile;
-	}
-
-	/** Descomprime el ZIP interno de CertUtil en disco.
-	 * @param outDir Directorio local en el que descomprimir.
-	 * @throws IOException Cuando ocurre un error al descomprimir.
-	 **/
-	private static void uncompressCertUtil(final File outDir) throws IOException {
-		int n;
-		ZipEntry entry;
-		final byte[] buffer = new byte[1024];
-		try (InputStream inStrean = RestoreConfigFirefoxWindows.class.getResourceAsStream(FILE_CERTUTIL);
-			 final ZipInputStream zipIs = new ZipInputStream(inStrean)) {
-
-			while ((entry = zipIs.getNextEntry()) != null) {
-				final File outFile = new File(outDir, entry.getName());
-
-				if (!RestoreConfigFirefoxCommon.isAncestorDir(outDir, outFile)) {
-					zipIs.closeEntry();
-					throw new IOException("Se ha encontrado en el archivo comprimido una ruta que apuntaba fuera del directorio de destino"); //$NON-NLS-1$
-				}
-
-				if (entry.isDirectory()) {
-					outFile.mkdirs();
-				} else {
-					if (!outFile.getParentFile().exists()) {
-						outFile.getParentFile().mkdirs();
-					}
-					try (final FileOutputStream outFis = new FileOutputStream(outFile)) {
-						while ((n = zipIs.read(buffer)) > 0) {
-							outFis.write(buffer, 0, n);
-						}
-						outFis.flush();
-					}
-				}
-				zipIs.closeEntry();
-			}
-		}
 	}
 
 	/**

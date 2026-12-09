@@ -113,6 +113,7 @@ public class SecureXmlBuilder {
 			SAXNotRecognizedException, ParserConfigurationException {
 		final SAXParserFactory spf = SAXParserFactory.newInstance();
 		spf.setFeature(SecureXmlConstants.FEATURE_SECURE_PROCESSING, true);
+		spf.setFeature(SecureXmlConstants.FEATURE_DISALLOW_DOCTYPE_DECL, true);
 
 		// Desactivamos las caracteristicas que permiten la carga de elementos externos.
 		// No todas las implementaciones JAXP reconocen todas las caracteristicas SAX.
@@ -125,21 +126,6 @@ public class SecureXmlBuilder {
 
 		return spf;
 	}
-
-//	private static void setFeatureIfSupported(final SAXParserFactory spf, final String feature, final boolean value) {
-//		try {
-//			spf.setFeature(feature, value);
-//		}
-//		catch (final SAXNotRecognizedException e) {
-//			LOGGER.log(Level.FINE, "La factoria SAX no reconoce la caracteristica '" + feature + "'"); //$NON-NLS-1$ //$NON-NLS-2$
-//		}
-//		catch (final SAXNotSupportedException e) {
-//			LOGGER.log(Level.FINE, "La factoria SAX no soporta la caracteristica '" + feature + "'"); //$NON-NLS-1$ //$NON-NLS-2$
-//		}
-//		catch (final ParserConfigurationException e) {
-//			LOGGER.log(Level.FINE, "No se ha podido configurar la caracteristica '" + feature + "'"); //$NON-NLS-1$ //$NON-NLS-2$
-//		}
-//	}
 
 	private static void setPropertyIfSupported(final SAXParser parser, final String property, final String value) {
 		try {

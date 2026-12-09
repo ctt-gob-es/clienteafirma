@@ -13,10 +13,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.lang.reflect.Constructor;
 import java.security.cert.X509Certificate;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Properties;
-import java.util.UUID;
+import java.util.*;
 import java.util.logging.Logger;
 
 import org.json.JSONArray;
@@ -214,12 +211,24 @@ public abstract class JSONSignBatch {
 						+ singleSignsArray.length());
 			}
 
+			Set<String> processedIds = new HashSet<>();
+
 			for (int i = 0 ; i < singleSignsArray.length() ; i++){
 
 				final JSONObject jsonSingleSign = singleSignsArray.getJSONObject(i);
-				final JSONSingleSign singleSign = new JSONSingleSign(jsonSingleSign.getString(JSON_ELEMENT_ID));
+				String id = jsonSingleSign.getString(JSON_ELEMENT_ID);
+				if (id == null) {
+					throw new JSONException("La declaracion del lote no es valida. Todas las firmas deben declarar el atributo " //$NON-NLS-1$
+							+ JSON_ELEMENT_ID);
+				}
+				if (processedIds.contains(id)) {
+					throw new JSONException("La declaracion del lote no es valida. Todas las firmas deben tener un ID unico. ID duplicado: " + id); //$NON-NLS-1$
+				}
+				processedIds.add(id);
 
-				// Cada nodo debe terner una referencia a los datos o el resultado de la operacion
+				final JSONSingleSign singleSign = new JSONSingleSign(id);
+
+				// Cada nodo debe tener una referencia a los datos o el resultado de la operacion
 				if (!jsonSingleSign.has(JSON_ELEMENT_DATAREFERENCE) && !jsonSingleSign.has(JSELEM_RESULT)) {
 					throw new JSONException("La declaracion del lote no es valida. Todas las firmas deben declarar el atributo " //$NON-NLS-1$
 							+ JSON_ELEMENT_DATAREFERENCE + " o " + JSELEM_RESULT); //$NON-NLS-1$

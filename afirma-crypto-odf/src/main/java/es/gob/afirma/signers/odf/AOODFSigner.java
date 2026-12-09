@@ -75,7 +75,7 @@ import es.gob.afirma.core.keystores.AuthenticationException;
 import es.gob.afirma.core.keystores.LockedKeyStoreException;
 import es.gob.afirma.core.keystores.PinException;
 import es.gob.afirma.core.misc.AOUtil;
-import es.gob.afirma.core.misc.MimeHelper;
+import es.gob.afirma.core.misc.OfficeAnalizer;
 import es.gob.afirma.core.misc.SecureXmlBuilder;
 import es.gob.afirma.core.misc.SecureXmlTransformer;
 import es.gob.afirma.core.signers.AOSignConstants;
@@ -119,7 +119,10 @@ public final class AOODFSigner implements AOSigner {
 
     private static final String ENTRY_MIMETYPE = "mimetype"; //$NON-NLS-1$
 
-    private static final int THRESHOLD_FILE_SIZE = 1000000000; // 1 GB
+    // Tamano maximo que consideramos para los ficheros mimetype
+	private static final int MAX_MIMETYPE_SIZE = 100;
+
+    private static final int THRESHOLD_FILE_SIZE = 100000000; // 100 MB
 
     static {
 
@@ -744,25 +747,26 @@ public final class AOODFSigner implements AOSigner {
     @Override
 	public boolean isValidDataFile(final byte[] data) {
 
-    	// Si no es un ZIP, no se trata de un ODF
-    	if (!new MimeHelper(data).isZipData()) {
-    		return false;
-    	}
-
-        // Si el mimetype del fichero no se ajusta a alguno de los MimeTypes soportados
-        // para firma ODF se lanzara una excepcion, en ese caso deducimos que no es un
-        // fichero valido
-        String mimetype = null;
-    	try (ZipInputStream zis = new ZipInputStream(new ByteArrayInputStream(data))) {
-    		mimetype = AOODFSigner.getODFMimeType(zis);
-    	}
-        catch (final Exception e) {
+        if (data == null) {
+            LOGGER.warning("Se han introducido datos nulos para su comprobacion"); //$NON-NLS-1$
             return false;
         }
 
-        // Sera valido si el mimetype coincide con alguno de los formatos ODF
-        // soportados
-        return mimetype != null && SUPPORTED_FORMATS.contains(mimetype);
+        try {
+            if (!OfficeAnalizer.isODFDocument(data)) {
+                return false;
+            }
+
+            final String mimetype;
+            try (final ZipInputStream zis = new ZipInputStream(new ByteArrayInputStream(data))) {
+                mimetype = getODFMimeType(zis);
+            }
+            return mimetype != null && SUPPORTED_FORMATS.contains(mimetype);
+        }
+        catch (final IOException e) {
+            LOGGER.warning("No se ha podido analizar el documento ODF: " + e); //$NON-NLS-1$
+            return false;
+        }
     }
 
     /** {@inheritDoc} */
@@ -849,13 +853,19 @@ public final class AOODFSigner implements AOSigner {
     }
 
     private static String getODFMimeType(final ZipInputStream odfZis) throws IOException {
-    	String mimetypeContent = null;
-    	final ZipEntry entry = getEntry(odfZis, ENTRY_MIMETYPE);
-    	if (entry != null) {
-    		final byte[] content = AOUtil.getDataFromInputStream(odfZis);
-    		mimetypeContent = content != null ? new String(content) : "";  //$NON-NLS-1$
-    	}
-    	return mimetypeContent;
+        final ZipEntry entry = getEntry(odfZis, ENTRY_MIMETYPE);
+        if (entry == null || entry.getSize() > MAX_MIMETYPE_SIZE) {
+            return null;
+        }
+
+        final byte[] content = new byte[MAX_MIMETYPE_SIZE];
+        int contentLength = 0;
+        int bytesRead;
+        while (contentLength < content.length
+                && (bytesRead = odfZis.read(content, contentLength, content.length - contentLength)) != -1) {
+            contentLength += bytesRead;
+        }
+        return new String(content, 0, contentLength);
     }
 
 	/**
