@@ -26,6 +26,7 @@ import es.gob.afirma.core.misc.BoundedBufferedReader;
 import es.gob.afirma.standalone.configurator.common.ConfiguratorUtil;
 import es.gob.afirma.standalone.configurator.common.FirefoxCertUtil;
 import es.gob.afirma.standalone.configurator.common.UnixUtils;
+import es.gob.afirma.standalone.configurator.common.macos.MacUtils;
 
 /** Configurador para instalar un certificado SSL de confianza en Mozilla NSS.
  * @author Tom&aacute;s Garc&iacute;a-Mer&aacute;s.
@@ -194,14 +195,14 @@ final class ConfiguratorFirefoxMac {
 		final StringBuilder exportPathScript = new StringBuilder();
 		exportPathScript.append(COMMAND_EXPORT_PATH);
 		exportPathScript.append(certUtilFile.getParentFile().getAbsolutePath());
-		ConfiguratorMacUtils.writeScriptFile(exportPathScript, scriptFile, false);
+		MacUtils.writeScriptFile(exportPathScript, scriptFile, false);
 
 		// Configuramos el script para exportar el LD_LIBRARY_PATH
 		// para que certUtil encuentre sus dependencias
 		final StringBuilder exportLibraryLdScript = new StringBuilder();
 		exportLibraryLdScript.append(COMMAND_EXPORT_LIBRARY_LD);
 		exportLibraryLdScript.append(certUtilFile.getParentFile().getAbsolutePath());
-		ConfiguratorMacUtils.writeScriptFile(exportLibraryLdScript, scriptFile, true);
+		MacUtils.writeScriptFile(exportLibraryLdScript, scriptFile, true);
 
 		// Si en el directorio del perfil existe el fichero pkcs11.txt entonces se trata
 		// de un almacen de certificados compartido SQL
@@ -217,7 +218,7 @@ final class ConfiguratorFirefoxMac {
 				.append("\"").append(ConfiguratorUtil.CERT_ALIAS).append("\"") //$NON-NLS-1$ //$NON-NLS-2$
 				.append(" -t  \"C,,\""); //$NON-NLS-1$
 
-		ConfiguratorMacUtils.writeScriptFile(installScript, scriptFile, true);
+		MacUtils.writeScriptFile(installScript, scriptFile, true);
 	}
 
 	/**
@@ -240,14 +241,14 @@ final class ConfiguratorFirefoxMac {
 		final StringBuilder exportPathScript = new StringBuilder();
 		exportPathScript.append(COMMAND_EXPORT_PATH);
 		exportPathScript.append(certUtilFile.getParentFile().getAbsolutePath());
-		ConfiguratorMacUtils.writeScriptFile(exportPathScript, scriptFile, false);
+		MacUtils.writeScriptFile(exportPathScript, scriptFile, false);
 
 		// Configuramos el script para exportar el LD_LIBRARY_PATH
 		// para que certUtil encuentre sus dependencias
 		final StringBuilder exportLibraryLdScript = new StringBuilder();
 		exportLibraryLdScript.append(COMMAND_EXPORT_LIBRARY_LD);
 		exportLibraryLdScript.append(certUtilFile.getParentFile().getAbsolutePath());
-		ConfiguratorMacUtils.writeScriptFile(exportLibraryLdScript, scriptFile, true);
+		MacUtils.writeScriptFile(exportLibraryLdScript, scriptFile, true);
 
 		// Si en el directorio del perfil existe el fichero pkcs11.txt entonces se trata
 		// de un almacen de certificados compartido SQL
@@ -265,7 +266,7 @@ final class ConfiguratorFirefoxMac {
 				.append(escapePath(profileRef))
 				.append(" -n \"" + ConfiguratorUtil.CERT_ALIAS + "\";done"); //$NON-NLS-1$ //$NON-NLS-2$
 
-		ConfiguratorMacUtils.writeScriptFile(uninstallScript, scriptFile, true);
+		MacUtils.writeScriptFile(uninstallScript, scriptFile, true);
 	}
 
 	/** Obtiene una referencia a una instancia de CertUtil v&aacute;lida para su ejecuci&oacute;n.
@@ -299,19 +300,16 @@ final class ConfiguratorFirefoxMac {
 
 		// Obtenemos el listado de ficheros "profiles.ini"
 		final List<File> mozillaUsersProfilesPath = getProfilesIniFiles(userDirs);
-		// Si no se encuentra el fichero de perfiles de firefox, abortamos la operacion
-		if (mozillaUsersProfilesPath == null) {
-			throw new MozillaProfileNotFoundException();
-
-		}
 
 		// Obtenemos todos los perfiles de usuario de Mozilla
 		final List<File> profiles = getProfileDirs(mozillaUsersProfilesPath);
+
+		// Si no se encuentra el fichero de perfiles de firefox, abortamos la operacion
 		if (profiles.isEmpty()){
 			throw new MozillaProfileNotFoundException();
 		}
 
-		return profiles.toArray(new File[profiles.size()]);
+		return profiles.toArray(new File[0]);
 	}
 
 	/** Devuelve un listado con los ficheros <i>profiles.ini</i> de Mozilla.
