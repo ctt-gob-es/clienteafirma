@@ -32,10 +32,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import es.gob.afirma.core.AOException;
-import es.gob.afirma.core.misc.AOUtil;
-import es.gob.afirma.core.misc.BoundedBufferedReader;
-import es.gob.afirma.core.misc.LoggerUtil;
-import es.gob.afirma.core.misc.Platform;
+import es.gob.afirma.core.misc.*;
 import es.gob.afirma.keystores.AOKeyStore;
 import es.gob.afirma.keystores.KeyStoreErrorCode;
 import es.gob.afirma.keystores.mozilla.AOSecMod.ModuleName;
@@ -627,7 +624,7 @@ public final class MozillaKeyStoreUtilities {
 				throws IOException, AOException {
 
 		final Provider p = Security.getProvider("SunPKCS11"); //$NON-NLS-1$
-		final File f = File.createTempFile("pkcs11_nss_", ".cfg");  //$NON-NLS-1$//$NON-NLS-2$
+		final File f = AOFileUtils.createTempFileWithBasicPermissions("pkcs11_nss_", ".cfg", null);
 		try (
 			final OutputStream fos = new FileOutputStream(f)
 		) {
@@ -682,6 +679,7 @@ public final class MozillaKeyStoreUtilities {
 		}
 		if(!f.delete()) {
 			LOGGER.warning("No se ha podido eliminar el fichero '" + LoggerUtil.getCleanUserHomePath(f.getAbsolutePath())  + "'"); //$NON-NLS-1$ //$NON-NLS-2$
+			f.deleteOnExit();
 		}
 		return ret;
 	}

@@ -45,7 +45,8 @@ import es.gob.afirma.standalone.configurator.common.CertUtil;
 import es.gob.afirma.standalone.configurator.common.CertUtil.CertPack;
 import es.gob.afirma.standalone.configurator.common.ConfiguratorUtil;
 import es.gob.afirma.standalone.configurator.common.UnixUtils;
-import es.gob.afirma.standalone.so.macos.ShellScript;
+import es.gob.afirma.standalone.configurator.common.macos.MacUtils;
+import es.gob.afirma.standalone.configurator.common.macos.ShellScript;
 
 /**
  * Clase que contiene la l&oacute;gica para realizar las tareas de restauraci&oacute;n
@@ -217,7 +218,7 @@ final class RestoreConfigMacOSX implements RestoreConfig {
 			}
 
 			try {
-				executeScript(false, false);
+				MacUtils.executeScriptFile(this.scriptFile, false, false);
 			}
 			catch (Exception e) {
 				LOGGER.log(Level.SEVERE, "Error al ejecutar la restauracion de los certificados SSL en el perfil de Firefox: " + profile.getName(), e); //$NON-NLS-1$
@@ -300,14 +301,14 @@ final class RestoreConfigMacOSX implements RestoreConfig {
 				.replace("%DIR%", file.getAbsolutePath()) //$NON-NLS-1$
 				.replace("%USERNAME%", username); //$NON-NLS-1$
 		try {
-			RestoreConfigMacOSXUtils.writeScriptFile(this.scriptFile, new StringBuilder(cmd), true);
+			MacUtils.writeScriptFile(cmd, this.scriptFile, true);
 		}
 		catch (final Exception e) {
 			LOGGER.log(Level.WARNING, "No se ha podido agregar al script el comando para el cambio de propiedad de: " + LoggerUtil.getCleanUserHomePath(file.getAbsolutePath()), e); //$NON-NLS-1$
 		}
 
 		try {
-			executeScript(true, false);
+			MacUtils.executeScriptFile(this.scriptFile, true, false);
 		} catch (final Exception e) {
 			LOGGER.log(Level.WARNING, "No se ha podido cambiar la propiedad del directorio de Autofirma", e); //$NON-NLS-1$
 		}
@@ -598,28 +599,6 @@ final class RestoreConfigMacOSX implements RestoreConfig {
 						+ " en el llavero de macOS"); //$NON-NLS-1$
 			}
 		}
-	}
-
-	/** Ejecuta un script en OS X.
-	 * @param administratorMode <code>true</code> el <i>script</i> se ejecuta como permisos de adminsitrador, <code>false</code> en caso contrario.
-	 * @param delete <code>true</code> se borra el fichero despu&eacute;s de haberse ejecutado.
-	 * @return El objeto que da como resultado el <i>script</i>.
-	 * @throws IOException Excepci&oacute;n lanzada en caso de ocurrir alg&uacute;n error en la ejecuci&oacute;n del <i>script</i>.
-	 * @throws InterruptedException Cuando se interrumpe la ejecuci&oacute;n del script. */
-	public Object executeScript(final boolean administratorMode, final boolean delete) throws IOException, InterruptedException {
-
-		LOGGER.info("Se ejecuta el fichero: " + LoggerUtil.getCleanUserHomePath(this.scriptFile.getAbsolutePath())); //$NON-NLS-1$
-
-		String result;
-		final ShellScript appleScript = new ShellScript(this.scriptFile, delete);
-		if (administratorMode) {
-			result = appleScript.runAsAdministrator();
-		}
-		else {
-			result = appleScript.run();
-		}
-
-		return result;
 	}
 
 	/**

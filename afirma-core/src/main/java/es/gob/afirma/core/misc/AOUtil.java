@@ -12,17 +12,13 @@ package es.gob.afirma.core.misc;
 import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
-import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.nio.MappedByteBuffer;
-import java.nio.channels.FileChannel;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.security.cert.X509Certificate;
@@ -135,7 +131,7 @@ public final class AOUtil {
             if (path.startsWith("//")) { //$NON-NLS-1$
                 path = path.substring(2);
             }
-            return new FileInputStream(new File(path));
+            return new FileInputStream(path);
         }
 
         // Es una URL
@@ -334,12 +330,12 @@ public final class AOUtil {
      *        Indica si han o no de separarse los octetos con un
      *        gui&oacute;n y en l&iacute;neas de 16
      * @return Representaci&oacute;n textual del vector de octetos de entrada */
-    public static String hexify(final byte abyte0[], final boolean separator) {
+    public static String hexify(final byte[] abyte0, final boolean separator) {
         if (abyte0 == null) {
             return "null"; //$NON-NLS-1$
         }
 
-        final StringBuffer stringbuffer = new StringBuffer(256);
+        final StringBuilder stringbuffer = new StringBuilder(256);
         int i = 0;
         for (int j = 0; j < abyte0.length; j++) {
             if (separator && i > 0) {
@@ -367,12 +363,12 @@ public final class AOUtil {
      *        Indica si han o no de separarse los octetos con un
      *        gui&oacute;n y en l&iacute;neas de 16
      * @return Representaci&oacute;n textual del vector de octetos de entrada */
-    public static String hexify(final byte abyte0[], final String separator) {
+    public static String hexify(final byte[] abyte0, final String separator) {
         if (abyte0 == null) {
             return "null"; //$NON-NLS-1$
         }
 
-        final StringBuffer stringbuffer = new StringBuffer(256);
+        final StringBuilder stringbuffer = new StringBuilder(256);
         for (int j = 0; j < abyte0.length; j++) {
             if (separator != null && j > 0) {
                 stringbuffer.append(separator);
@@ -381,88 +377,6 @@ public final class AOUtil {
             stringbuffer.append(HEX_CHARS[abyte0[j] & 0xf]);
         }
         return stringbuffer.toString();
-    }
-
-    /** Carga una librer&iacute;a nativa del sistema.
-     * @param path Ruta a la libreria de sistema.
-     * @throws IOException Si ocurre alg&uacute;n problema durante la carga */
-    public static void loadNativeLibrary(final String path) throws IOException {
-        if (path == null) {
-            LOGGER.warning("No se puede cargar una biblioteca nula"); //$NON-NLS-1$
-            return;
-        }
-        final int pos = path.lastIndexOf('.');
-        final File file = new File(path);
-        final File tempLibrary =
-            File.createTempFile(pos < 1 ? file.getName() : file.getName().substring(0, file.getName().indexOf('.')),
-                pos < 1 || pos == path.length() - 1 ? null : path.substring(pos));
-
-        // Copiamos el fichero
-        copyFile(file, tempLibrary);
-
-        // Pedimos borrar los temporales cuando se cierre la JVM
-        tempLibrary.deleteOnExit();
-
-        LOGGER.info("Cargamos " + LoggerUtil.getCleanUserHomePath(tempLibrary.getAbsolutePath())); //$NON-NLS-1$
-        System.load(tempLibrary.getAbsolutePath());
-    }
-
-    /** Copia un fichero.
-     * @param source Fichero origen con el contenido que queremos copiar.
-     * @param dest Fichero destino de los datos.
-     * @throws IOException SI ocurre algun problema durante la copia */
-    public static void copyFile(final File source, final File dest) throws IOException {
-        if (source == null || dest == null) {
-            throw new IllegalArgumentException("Ni origen ni destino de la copia pueden ser nulos"); //$NON-NLS-1$
-        }
-        try (
-	        final FileInputStream is = new FileInputStream(source);
-	        final FileOutputStream os = new FileOutputStream(dest);
-	        final FileChannel in = is.getChannel();
-	        final FileChannel out = os.getChannel();
-    	) {
-        	final MappedByteBuffer buf = in.map(FileChannel.MapMode.READ_ONLY, 0, in.size());
-        	out.write(buf);
-        }
-    }
-
-    /** Genera una lista de cadenas compuesta por los fragmentos de texto
-     * separados por la cadena de separaci&oacute;n indicada. No soporta
-     * expresiones regulares. Por ejemplo:<br>
-     * <ul>
-     * <li><b>Texto:</b> foo$bar$foo$$bar$</li>
-     * <li><b>Separado:</b> $</li>
-     * <li><b>Resultado:</b> "foo", "bar", "foo", "", "bar", ""</li>
-     * </ul>
-     * @param text
-     *        Texto que deseamos dividir.
-     * @param sp
-     *        Separador entre los fragmentos de texto.
-     * @return Listado de fragmentos de texto entre separadores.
-     * @throws NullPointerException
-     *         Cuando alguno de los par&aacute;metros de entrada es {@code null}. */
-    public static String[] split(final String text, final String sp) {
-
-        final ArrayList<String> parts = new ArrayList<>();
-        int i = 0;
-        int j = 0;
-        while (i != text.length() && (j = text.indexOf(sp, i)) != -1) {
-            if (i == j) {
-                parts.add(""); //$NON-NLS-1$
-            }
-            else {
-                parts.add(text.substring(i, j));
-            }
-            i = j + sp.length();
-        }
-        if (i == text.length()) {
-            parts.add(""); //$NON-NLS-1$
-        }
-        else {
-            parts.add(text.substring(i));
-        }
-
-        return parts.toArray(new String[0]);
     }
 
 	/** Convierte un objeto de propiedades en una cadena Base64 URL SAFE.
@@ -495,21 +409,6 @@ public final class AOUtil {
     	return p;
     }
 
-    /** Convierte un objeto de propiedades en una cadena Base64 URL SAFE.
-	 * @param p Objeto de propiedades a convertir.
-	 * @return Base64 URL SAFE que descodificado es un fichero de propiedades en texto plano.
-	 * @throws IOException Si hay problemas en la conversi&oacute;n a Base64. */
-	public static String propertiesAsString(final Properties p) throws IOException {
-		if (p == null) {
-			return ""; //$NON-NLS-1$
-		}
-		final StringBuilder buffer = new StringBuilder();
-    	for (final String k : p.keySet().toArray(new String[0])) {
-    		buffer.append(k).append("=").append(p.getProperty(k)).append("\n"); //$NON-NLS-1$ //$NON-NLS-2$
-    	}
-		return buffer.toString();
-	}
-
     /** Indica si el JRE actual es Java 9 o superior.
      * @return <code>true</code> si el JRE actual es Java 9 o superior,
      *         <code>false</code> si es Java 8 o inferior. */
@@ -528,7 +427,7 @@ public final class AOUtil {
 			// En el nuevo esquema de versionado de Java se sigue el patron [1-9][0-9]*((\.0)*\.[1-9][0-9]*)*,
 			// en el que tenemos $MAJOR.$MINOR.$SECURITY (http://openjdk.java.net/jeps/223)
 			String majorVer = ver;
-			if (majorVer.indexOf(".") > -1) { //$NON-NLS-1$
+			if (majorVer.contains(".")) { //$NON-NLS-1$
 				majorVer = majorVer.substring(0, majorVer.indexOf(".")); //$NON-NLS-1$
 			}
 
@@ -555,4 +454,3 @@ public final class AOUtil {
 	}
 
 }
-

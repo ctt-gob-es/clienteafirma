@@ -25,7 +25,7 @@ import java.util.logging.Logger;
 
 import es.gob.afirma.core.misc.BoundedBufferedReader;
 import es.gob.afirma.core.misc.Platform;
-import es.gob.afirma.standalone.so.macos.MacUtils;
+import es.gob.afirma.standalone.configurator.common.macos.MacUtils;
 
 /** Utilidades generales y de control del autoarranque de Autofirma en el inicio de Windows.
  * @author Tom&aacute;s Garc&iacute;a-Mer&aacute;s. */

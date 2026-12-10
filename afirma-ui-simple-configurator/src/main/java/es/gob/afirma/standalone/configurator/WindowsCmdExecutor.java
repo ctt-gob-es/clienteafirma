@@ -12,6 +12,7 @@ import java.util.Collections;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Logger;
 
+import es.gob.afirma.core.misc.AOFileUtils;
 import es.gob.afirma.standalone.configurator.common.ConfiguratorUtil;
 
 /**
@@ -45,6 +46,8 @@ public class WindowsCmdExecutor {
 			final String ext = extDotIdx == -1 ? ".cmd" : scriptName.substring(extDotIdx); //$NON-NLS-1$
 
 			tempFile = Files.createTempFile("script-", ext); //$NON-NLS-1$
+			AOFileUtils.setAllOwnerPermissions(tempFile.toFile());
+			tempFile.toFile().deleteOnExit();
 			Files.copy(inputStream, tempFile, StandardCopyOption.REPLACE_EXISTING);
 		}
 
@@ -58,9 +61,9 @@ public class WindowsCmdExecutor {
 	 * @throws IOException Cuando ocurre un error durante la ejecuci&oacute;n.
 	 * @throws InterruptedException Cuando se interrumpe la ejecuci&oacute;n de script.
 	 */
-	public static void executePathCmd(final Path cmdPath, final String... params)
+	public static void executeCommandScript(final Path cmdPath, final String... params)
 			throws IOException, InterruptedException {
-		executePathCmd(cmdPath, 0, params);
+		executeCommandScript(cmdPath, 0, params);
 	}
 
 	/**
@@ -72,7 +75,7 @@ public class WindowsCmdExecutor {
 	 * @throws IllegalThreadStateException Si el proceso tard&oacute; m&aacute;s del tiempo establecido
 	 * y se deja de esperar.
 	 */
-	public static void executePathCmd(final Path cmdPath, final long seconds, final String... params)
+	public static void executeCommandScript(final Path cmdPath, final long seconds, final String... params)
 			throws IOException, InterruptedException, IllegalThreadStateException {
 
 		final File workingDir = ConfiguratorUtil.getApplicationDirectory();
@@ -127,7 +130,7 @@ public class WindowsCmdExecutor {
 	 * @throws IllegalThreadStateException Si el proceso tard&oacute; m&aacute;s del tiempo establecido
 	 * y se deja de esperar.
 	 */
-	public static void executePathPs(final Path psPath, final long seconds, final String... params)
+	public static void executePowerShellScript(final Path psPath, final long seconds, final String... params)
 			throws IOException, InterruptedException, IllegalThreadStateException {
 
 		final File workingDir = ConfiguratorUtil.getApplicationDirectory();

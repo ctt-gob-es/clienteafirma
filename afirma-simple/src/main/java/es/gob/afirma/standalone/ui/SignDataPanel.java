@@ -32,7 +32,6 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import javax.swing.BorderFactory;
-import javax.swing.Box;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JComponent;
@@ -48,6 +47,7 @@ import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.TreeNode;
 import javax.swing.tree.TreeSelectionModel;
 
+import es.gob.afirma.core.misc.AOFileUtils;
 import es.gob.afirma.core.misc.Platform;
 import es.gob.afirma.core.signers.AOSigner;
 import es.gob.afirma.core.signers.AOSignerFactory;
@@ -82,7 +82,6 @@ final class SignDataPanel extends JPanel {
     private final JLabel holderCertLabel = new JLabel();
     private final JLabel issuerDescCertLabel = new JLabel();
     private final JLabel issuerCertLabel = new JLabel();
-    private final JButton validateCertButton = null;
 
     private CompleteSignInfo currentSignInfo = null;
 
@@ -212,25 +211,22 @@ final class SignDataPanel extends JPanel {
         if (cert != null) {
             final CertificateInfo certInfo = CertAnalyzer.getCertInformation(cert);
 
-            if (certInfo != null) {
+            this.certIcon.setIcon(certInfo.getIcon());
+            this.certIcon.setToolTipText(certInfo.getIconTooltip());
+            this.certIcon.setFocusable(false);
 
-	            this.certIcon.setIcon(certInfo.getIcon());
-	            this.certIcon.setToolTipText(certInfo.getIconTooltip());
-	            this.certIcon.setFocusable(false);
+            // Para que se detecten apropiadamente los hipervinculos hay que establecer
+            // el tipo de contenido antes que el contenido
+            this.holderDescCertLabel.setText(SimpleAfirmaMessages.getString("CertificateInfo.1")); //$NON-NLS-1$
+            this.holderCertLabel.setText(certInfo.getHolderName());
+            this.holderCertLabel.getAccessibleContext().setAccessibleName(SimpleAfirmaMessages.getString("SignDataPanel.46") + //$NON-NLS-1$
+                    SimpleAfirmaMessages.getString("CertificateInfo.1")); //$NON-NLS-1$
+            this.issuerDescCertLabel.setText(SimpleAfirmaMessages.getString("CertificateInfo.2")); //$NON-NLS-1$
+            this.issuerCertLabel.setText("<html><b>" + certInfo.getIssuerName() + "</b></html>"); //$NON-NLS-1$ //$NON-NLS-2$
 
-	            // Para que se detecten apropiadamente los hipervinculos hay que establecer
-	            // el tipo de contenido antes que el contenido
-	            this.holderDescCertLabel.setText(SimpleAfirmaMessages.getString("CertificateInfo.1")); //$NON-NLS-1$
-	            this.holderCertLabel.setText(certInfo.getHolderName());
-	            this.holderCertLabel.getAccessibleContext().setAccessibleName(SimpleAfirmaMessages.getString("SignDataPanel.46") + //$NON-NLS-1$
-	            															SimpleAfirmaMessages.getString("CertificateInfo.1")); //$NON-NLS-1$
-	            this.issuerDescCertLabel.setText(SimpleAfirmaMessages.getString("CertificateInfo.2")); //$NON-NLS-1$
-	            this.issuerCertLabel.setText("<html><b>" + certInfo.getIssuerName() + "</b></html>"); //$NON-NLS-1$ //$NON-NLS-2$
-
-            	// Este gestor se encargara de controlar los eventos de foco y raton
-                final LabelLinkManager labelLinkManager = new LabelLinkManager(this.holderCertLabel);
-                labelLinkManager.setLabelLinkListener(new CertInfoLabelLinkImpl(cert));
-            }
+            // Este gestor se encargara de controlar los eventos de foco y raton
+            final LabelLinkManager labelLinkManager = new LabelLinkManager(this.holderCertLabel);
+            labelLinkManager.setLabelLinkListener(new CertInfoLabelLinkImpl(cert));
 
             certDescPanel = new JPanel();
             certDescPanel.setFocusable(true);
@@ -265,10 +261,6 @@ final class SignDataPanel extends JPanel {
             c.gridx = 2;
             certDescPanel.add(this.issuerCertLabel, c);
 
-            if (this.validateCertButton != null) {
-                certDescPanel.add(this.validateCertButton);
-                certDescPanel.add(Box.createRigidArea(new Dimension(5, 0)));
-            }
             if (!LookAndFeelManager.WINDOWS_HIGH_CONTRAST) {
                 certDescPanel.setBackground(LookAndFeelManager.SECUNDARY_COLOR);
             }
@@ -295,15 +287,15 @@ final class SignDataPanel extends JPanel {
         this.currentSignInfo = signInfo;
 
         JTree signTree = null;
-        String treeAccessibleDesc = ""; //$NON-NLS-1$
+        StringBuilder treeAccessibleDesc = new StringBuilder(); //$NON-NLS-1$
         if (signInfo != null) {
         	signTree = SignDataPanel.getSignDataTree(signInfo, extKeyListener, SignDataPanel.this);
         	final TreeNode root = (TreeNode) signTree.getModel().getRoot();
-        	treeAccessibleDesc += root;
+        	treeAccessibleDesc.append(root);
         	if (root.getChildCount() >= 0) {
         		for (final Enumeration<?> e = root.children(); e.hasMoreElements(); ) {
 	        		final TreeNode n = (TreeNode)e.nextElement();
-	        		treeAccessibleDesc += n.toString();
+	        		treeAccessibleDesc.append(n.toString());
         		}
         	}
         }
@@ -364,14 +356,16 @@ final class SignDataPanel extends JPanel {
 
 	public static void openCertificate(final X509Certificate cert) {
         try {
-            final File tmp = File.createTempFile("afirma", ".cer");  //$NON-NLS-1$//$NON-NLS-2$
-            tmp.deleteOnExit();
+
+            final File tempFile = AOFileUtils.createTempFileWithBasicPermissions(
+                    "afirma", ".cer", null); //$NON-NLS-1$
+            tempFile.deleteOnExit();
             try (
-        		final OutputStream bos = new BufferedOutputStream(new FileOutputStream(tmp));
+        		final OutputStream bos = new BufferedOutputStream(new FileOutputStream(tempFile));
     		) {
             	bos.write(cert.getEncoded());
             }
-            Desktop.getDesktop().open(tmp);
+            Desktop.getDesktop().open(tempFile);
         }
         catch(final Exception e) {
         	LOGGER.warning(
@@ -529,7 +523,17 @@ final class SignDataPanel extends JPanel {
 
         final TreeFocusManager treeFocusManager = new TreeFocusManager(tree, nodeInfo -> {
 		    if (nodeInfo instanceof AOSimpleSignInfo) {
-		        openCertificate(((AOSimpleSignInfo) nodeInfo).getCerts()[0]);
+                X509Certificate[] certs = ((AOSimpleSignInfo) nodeInfo).getCerts();
+                if (certs != null && certs.length > 0) {
+                    openCertificate(certs[0]);
+                } else {
+                    	AOUIFactory.showErrorMessage(
+                            SimpleAfirmaMessages.getString("SignResultPanel.18"), //$NON-NLS-1$
+                            SimpleAfirmaMessages.getString("SimpleAfirma.7"), //$NON-NLS-1$
+                            JOptionPane.ERROR_MESSAGE,
+                            null
+                        );
+                }
 		    }
 		    else if (nodeInfo instanceof ShowFileLinkAction) {
 		        ((ShowFileLinkAction) nodeInfo).action();

@@ -20,7 +20,7 @@ import es.gob.afirma.core.ui.AOUIFactory;
 import es.gob.afirma.core.ui.GenericFileFilter;
 import es.gob.afirma.standalone.SimpleAfirma;
 import es.gob.afirma.standalone.SimpleErrorCode;
-import es.gob.afirma.standalone.so.macos.MacUtils;
+import es.gob.afirma.standalone.configurator.common.macos.MacUtils;
 import es.gob.afirma.standalone.ui.ProgressInfoDialogManager;
 
 final class ProtocolInvocationLauncherSave {

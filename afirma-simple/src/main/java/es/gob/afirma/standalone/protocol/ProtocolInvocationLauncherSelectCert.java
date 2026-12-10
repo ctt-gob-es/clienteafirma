@@ -28,7 +28,7 @@ import es.gob.afirma.standalone.SimpleAfirmaMessages;
 import es.gob.afirma.standalone.SimpleErrorCode;
 import es.gob.afirma.standalone.SimpleKeyStoreManager;
 import es.gob.afirma.standalone.configurator.common.PreferencesManager;
-import es.gob.afirma.standalone.so.macos.MacUtils;
+import es.gob.afirma.standalone.configurator.common.macos.MacUtils;
 import es.gob.afirma.standalone.ui.ProgressInfoDialogManager;
 
 import javax.net.ssl.SSLHandshakeException;

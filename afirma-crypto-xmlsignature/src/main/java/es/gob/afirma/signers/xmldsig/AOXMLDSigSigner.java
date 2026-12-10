@@ -114,7 +114,7 @@ public final class AOXMLDSigSigner implements AOSigner {
     private static final String DETACHED_STYLE_ELEMENT_NAME = "STYLE"; //$NON-NLS-1$
 
     /** Algoritmo de huella digital por defecto para las referencias XML. */
-    private static final String DIGEST_METHOD = DigestMethod.SHA1;
+    private static final String DIGEST_METHOD = DigestMethod.SHA256;
 
     private static final String SIGNATURE_VALUE = "SignatureValue"; //$NON-NLS-1$
 
@@ -380,241 +380,160 @@ public final class AOXMLDSigSigner implements AOSigner {
 		// Elemento de estilo
 		XmlStyle xmlStyle = new XmlStyle();
 
-        if (mode.equals(AOSignConstants.SIGN_MODE_IMPLICIT)) {
-            try {
-                // Obtenemos el objeto XML y su codificacion
-                final Document docum = SecureXmlBuilder.getSecureDocumentBuilder().parse(new ByteArrayInputStream(data));
+        try {
+            // Obtenemos el objeto XML y su codificacion
+            final Document docum = SecureXmlBuilder.getSecureDocumentBuilder().parse(new ByteArrayInputStream(data));
 
-                // Obtenemos la hoja de estilo del XML
-                if (!ignoreStyleSheets) {
-                	try {
-                		xmlStyle = new XmlStyle(data, headless);
-                	}
-					catch (final IsInnerlException ex) {
-						LOGGER.info(
-							"La hoja de estilo esta referenciada internamente, por lo que no se necesita dereferenciar: " + ex//$NON-NLS-1$
-						);
-					}
-					catch (final ReferenceIsNotXmlException ex) {
-						LOGGER.warning(
-							"La hoja de estilo referenciada no es XML o no se ha dereferenciado apropiadamente: " + ex //$NON-NLS-1$
-						);
-					}
-					catch (final CannotDereferenceException ex) {
-						LOGGER.warning(
-							"La hoja de estilo no ha podido dereferenciar, probablemente sea un enlace relativo local: " + ex //$NON-NLS-1$
-						);
-					}
-					catch (final Exception ex) {
-						LOGGER.severe(
-							"Error intentando dereferenciar la hoja de estilo: " + ex //$NON-NLS-1$
-						);
-					}
-                }
-
-                // Si no hay asignado un MimeType o es el por defecto
-                // establecemos el de XML
-                if (mimeType == null || XMLConstants.DEFAULT_MIMETYPE.equals(mimeType)) {
-                    mimeType = "text/xml"; //$NON-NLS-1$
-                }
-
-                if (encoding == null) {
-                    encoding = docum.getXmlEncoding();
-                }
-
-                // Ademas del encoding, sacamos otros datos del doc XML original
-
-                // Hacemos la comprobacion del base64 por si se establecido
-                // desde fuera
-                if (encoding != null && !XMLConstants.BASE64_ENCODING.equals(encoding)) {
-                    originalXMLProperties.put(OutputKeys.ENCODING, encoding);
-                }
-                String tmpXmlProp = docum.getXmlVersion();
-                if (tmpXmlProp != null) {
-                    originalXMLProperties.put(OutputKeys.VERSION, tmpXmlProp);
-                }
-                final DocumentType dt = docum.getDoctype();
-                if (dt != null) {
-                    tmpXmlProp = dt.getSystemId();
-                    if (tmpXmlProp != null) {
-                        originalXMLProperties.put(OutputKeys.DOCTYPE_SYSTEM, tmpXmlProp);
-                    }
-                }
-
-                if (format.equals(AOSignConstants.SIGN_FORMAT_XMLDSIG_DETACHED)) {
-                    dataElement = docum.createElement(DETACHED_CONTENT_ELEMENT_NAME);
-                    dataElement.setAttributeNS(null, ID_IDENTIFIER, contentId);
-                    dataElement.setAttributeNS(null, MIMETYPE_STR, mimeType);
-                    dataElement.setAttributeNS(null, ENCODING_STR, encoding);
-                    dataElement.appendChild(docum.getDocumentElement());
-
-                    // Tambien el estilo
-                    if (xmlStyle.getStyleElement() != null) {
-                        try {
-                            final Element tmpStyleElement = docum.createElement(DETACHED_STYLE_ELEMENT_NAME);
-                            tmpStyleElement.setAttributeNS(null, ID_IDENTIFIER, styleId);
-                            if (xmlStyle.getStyleType() != null) {
-                                tmpStyleElement.setAttributeNS(null, MIMETYPE_STR, xmlStyle.getStyleType());
-                            }
-                            tmpStyleElement.setAttributeNS(null, ENCODING_STR, xmlStyle.getStyleEncoding());
-                            tmpStyleElement.appendChild(docum.adoptNode(xmlStyle.getStyleElement().cloneNode(true)));
-                            xmlStyle.setStyleElement(tmpStyleElement);
-                        }
-                        catch (final Exception e) {
-                            LOGGER.warning(
-                        		"No ha sido posible crear el elemento DOM para incluir la hoja de estilo del XML como Internally Detached: " + e //$NON-NLS-1$
-                    		);
-                            xmlStyle.setStyleElement(null);
-                        }
-                    }
-                }
-                else {
-                    dataElement = docum.getDocumentElement();
-                }
-
-            }
-            // captura de error en caso de no ser un documento xml
-            catch (final Exception e) {
-                if (format.equals(AOSignConstants.SIGN_FORMAT_XMLDSIG_ENVELOPED)) {
-                    throw new InvalidXMLException(e);
-                }
-                // para los formatos de firma internally detached y enveloping
-                // se trata de convertir el documento a base64
+            // Obtenemos la hoja de estilo del XML
+            if (!ignoreStyleSheets) {
                 try {
-                    LOGGER.info("El documento no es un XML valido. Se convertira a Base64: " + e); //$NON-NLS-1$
-
-                    // crea un nuevo nodo xml para contener los datos en base 64
-                    final Document docFile = SecureXmlBuilder.getSecureDocumentBuilder().newDocument();
-                    dataElement = docFile.createElement(DETACHED_CONTENT_ELEMENT_NAME);
-                    uri = null;
-                    encoding = XMLConstants.BASE64_ENCODING;
-                    if (mimeType == null) {
-                        mimeType = XMLConstants.DEFAULT_MIMETYPE;
-                    }
-
-                    dataElement.setAttributeNS(null, ID_IDENTIFIER, contentId);
-
-                    // Si es base 64, lo firmamos indicando como contenido el
-                    // dato pero, ya que puede
-                    // poseer un formato particular o caracteres valido pero
-                    // extranos para el XML,
-                    // realizamos una decodificacion y recodificacion para asi
-                    // homogenizar el formato.
-                    if (Base64.isBase64(data) && (XMLConstants.BASE64_ENCODING.equals(encoding) || encoding.toLowerCase().equals("base64"))) { //$NON-NLS-1$
-                        LOGGER.info("El documento se ha indicado como Base64, se insertara como tal en el XML"); //$NON-NLS-1$
-
-                        // Adicionalmente, si es un base 64 intentamos obtener
-                        // el tipo del contenido
-                        // decodificado para asi reestablecer el MimeType.
-                        final byte[] decodedData = Base64.decode(data, 0, data.length, false);
-                        final MimeHelper mimeTypeHelper = new MimeHelper(decodedData);
-                        final String tempMimeType = mimeTypeHelper.getMimeType();
-                        mimeType = tempMimeType != null ? tempMimeType : XMLConstants.DEFAULT_MIMETYPE;
-                        dataElement.setAttributeNS(null, MIMETYPE_STR, mimeType);
-                        dataElement.setTextContent(new String(data));
-                    }
-                    else {
-                        if (XMLConstants.BASE64_ENCODING.equals(encoding)) {
-                            LOGGER.info("El documento se ha indicado como Base64, pero no es un Base64 valido. Se convertira a Base64 antes de insertarlo en el XML y se declarara la transformacion"); //$NON-NLS-1$
-                        }
-                        else {
-                            LOGGER.info("El documento se considera binario, se convertira a Base64 antes de insertarlo en el XML y se declarara la transformacion"); //$NON-NLS-1$
-                        }
-
-                        // Identificamos el MimeType
-                        if (XMLConstants.DEFAULT_MIMETYPE.equals(mimeType)) {
-                        	final MimeHelper mimeTypeHelper = new MimeHelper(data);
-                            final String tempMimeType = mimeTypeHelper.getMimeType();
-                            mimeType = tempMimeType != null ? tempMimeType : XMLConstants.DEFAULT_MIMETYPE;
-                        }
-                        dataElement.setAttributeNS(null, MIMETYPE_STR, mimeType);
-                        dataElement.setTextContent(Base64.encode(data));
-                        wasEncodedToBase64 = true;
-                    }
-                    isBase64 = true;
-                    encoding = XMLConstants.BASE64_ENCODING;
-                    dataElement.setAttributeNS(null, ENCODING_STR, encoding);
+                    xmlStyle = new XmlStyle(data, headless);
+                }
+                catch (final IsInnerlException ex) {
+                    LOGGER.info(
+                            "La hoja de estilo esta referenciada internamente, por lo que no se necesita dereferenciar: " + ex//$NON-NLS-1$
+                    );
+                }
+                catch (final ReferenceIsNotXmlException ex) {
+                    LOGGER.warning(
+                            "La hoja de estilo referenciada no es XML o no se ha dereferenciado apropiadamente: " + ex //$NON-NLS-1$
+                    );
+                }
+                catch (final CannotDereferenceException ex) {
+                    LOGGER.warning(
+                            "La hoja de estilo no ha podido dereferenciar, probablemente sea un enlace relativo local: " + ex //$NON-NLS-1$
+                    );
                 }
                 catch (final Exception ex) {
-                    throw new AOException("Error al convertir los datos a base64", ex, XMLErrorCode.Internal.INTERNAL_XML_SIGNING_ERROR); //$NON-NLS-1$
+                    LOGGER.severe(
+                            "Error intentando dereferenciar la hoja de estilo: " + ex //$NON-NLS-1$
+                    );
                 }
             }
-        }
 
-        // Firma Explicita
-        // XXX: Esta logica se mantiene por compatibilidad. No deberia usarse, ya que no corresponde a un comportamiento
-        // estandar. El proceso de firma explicita definido no firma los datos, sino su hash. Estas referencias se
-        // calculan usando el algoritmo de hash "SHA-1" que es considera ya un algoritmo no seguro. Esta funcionalidad
-        // esta deprecada y podria eliminarse en cualquier momento.
-        else {
-            byte[] digestValue = null;
-            // Si la URI no es nula recogemos los datos de fuera
-            if (uri != null) {
-                byte[] tmpData = null;
-                try {
-                    tmpData = AOUtil.getDataFromInputStream(AOUtil.loadFile(uri));
+            // Si no hay asignado un MimeType o es el por defecto
+            // establecemos el de XML
+            if (mimeType == null || XMLConstants.DEFAULT_MIMETYPE.equals(mimeType)) {
+                mimeType = "text/xml"; //$NON-NLS-1$
+            }
+
+            if (encoding == null) {
+                encoding = docum.getXmlEncoding();
+            }
+
+            // Ademas del encoding, sacamos otros datos del doc XML original
+
+            // Hacemos la comprobacion del base64 por si se establecido
+            // desde fuera
+            if (encoding != null && !XMLConstants.BASE64_ENCODING.equals(encoding)) {
+                originalXMLProperties.put(OutputKeys.ENCODING, encoding);
+            }
+            String tmpXmlProp = docum.getXmlVersion();
+            if (tmpXmlProp != null) {
+                originalXMLProperties.put(OutputKeys.VERSION, tmpXmlProp);
+            }
+            final DocumentType dt = docum.getDoctype();
+            if (dt != null) {
+                tmpXmlProp = dt.getSystemId();
+                if (tmpXmlProp != null) {
+                    originalXMLProperties.put(OutputKeys.DOCTYPE_SYSTEM, tmpXmlProp);
                 }
-                catch (final Exception e) {
-                    throw new AOException("No se han podido obtener los datos de la URI externa", e, XMLErrorCode.Communication.DERREFERENCING_DATA_ERROR); //$NON-NLS-1$
-                }
-                // Vemos si hemos obtenido bien los datos de la URI
-                if (tmpData != null && tmpData.length > 0) {
+            }
+
+            if (format.equals(AOSignConstants.SIGN_FORMAT_XMLDSIG_DETACHED)) {
+                dataElement = docum.createElement(DETACHED_CONTENT_ELEMENT_NAME);
+                dataElement.setAttributeNS(null, ID_IDENTIFIER, contentId);
+                dataElement.setAttributeNS(null, MIMETYPE_STR, mimeType);
+                dataElement.setAttributeNS(null, ENCODING_STR, encoding);
+                dataElement.appendChild(docum.getDocumentElement());
+
+                // Tambien el estilo
+                if (xmlStyle.getStyleElement() != null) {
                     try {
-                        digestValue = MessageDigest.getInstance("SHA1").digest(tmpData); //$NON-NLS-1$
+                        final Element tmpStyleElement = docum.createElement(DETACHED_STYLE_ELEMENT_NAME);
+                        tmpStyleElement.setAttributeNS(null, ID_IDENTIFIER, styleId);
+                        if (xmlStyle.getStyleType() != null) {
+                            tmpStyleElement.setAttributeNS(null, MIMETYPE_STR, xmlStyle.getStyleType());
+                        }
+                        tmpStyleElement.setAttributeNS(null, ENCODING_STR, xmlStyle.getStyleEncoding());
+                        tmpStyleElement.appendChild(docum.adoptNode(xmlStyle.getStyleElement().cloneNode(true)));
+                        xmlStyle.setStyleElement(tmpStyleElement);
                     }
                     catch (final Exception e) {
-                        throw new AOException("No se ha podido obtener el SHA1 de los datos de la URI externa", e, ErrorCode.Internal.UNSUPPORTED_HASH_ALGORITHM); //$NON-NLS-1$
+                        LOGGER.warning(
+                                "No ha sido posible crear el elemento DOM para incluir la hoja de estilo del XML como Internally Detached: " + e //$NON-NLS-1$
+                        );
+                        xmlStyle.setStyleElement(null);
                     }
                 }
-            }
-            // Si no tenemos URI y se nos inserto directamente el hash de los
-            // datos
-            else if (precalculatedHashAlgorithm != null) {
-                digestValue = data;
-            }
-            // Si solo tenemos los datos
-            else {
-                try {
-                    digestValue = MessageDigest.getInstance("SHA1").digest(data); //$NON-NLS-1$
-                }
-                catch (final Exception e) {
-                    throw new AOException("No se ha podido obtener el SHA1 de los datos proporcionados: " + e, e, ErrorCode.Internal.UNSUPPORTED_HASH_ALGORITHM); //$NON-NLS-1$
-                }
+            } else {
+                dataElement = docum.getDocumentElement();
             }
 
-            final Document docFile;
+        }
+        // captura de error en caso de no ser un documento xml
+        catch (final Exception e) {
+            if (format.equals(AOSignConstants.SIGN_FORMAT_XMLDSIG_ENVELOPED)) {
+                throw new InvalidXMLException(e);
+            }
+            // para los formatos de firma internally detached y enveloping
+            // se trata de convertir el documento a base64
             try {
-                docFile = SecureXmlBuilder.getSecureDocumentBuilder().newDocument();
-            }
-            catch (final Exception e) {
-                throw new AOException("No se ha podido crear el documento XML contenedor: " + e, e, XMLErrorCode.Internal.INTERNAL_XML_SIGNING_ERROR); //$NON-NLS-1$
-            }
-            dataElement = docFile.createElement(DETACHED_CONTENT_ELEMENT_NAME);
+                LOGGER.info("El documento no es un XML valido. Se convertira a Base64: " + e); //$NON-NLS-1$
 
-            encoding = XMLConstants.BASE64_ENCODING;
-            // En el caso de la firma explicita, se firma el Hash de los datos
-            // en lugar de los propios datos.
-            // En este caso, los indicaremos a traves del MimeType en donde
-            // establecemos un tipo especial
-            // que designa al hash. Independientemente del algoritmo de firma
-            // utilizado, el Hash de las firmas
-            // explicitas de datos siempre sera SHA1, salvo que el hash se haya
-            // establecido desde fuera.
-            if (precalculatedHashAlgorithm != null) {
-                mimeType = "hash/" + precalculatedHashAlgorithm.toLowerCase(); //$NON-NLS-1$
+                // crea un nuevo nodo xml para contener los datos en base 64
+                final Document docFile = SecureXmlBuilder.getSecureDocumentBuilder().newDocument();
+                dataElement = docFile.createElement(DETACHED_CONTENT_ELEMENT_NAME);
+                uri = null;
+                encoding = XMLConstants.BASE64_ENCODING;
+                if (mimeType == null) {
+                    mimeType = XMLConstants.DEFAULT_MIMETYPE;
+                }
+
+                dataElement.setAttributeNS(null, ID_IDENTIFIER, contentId);
+
+                // Si es base 64, lo firmamos indicando como contenido el
+                // dato pero, ya que puede
+                // poseer un formato particular o caracteres valido pero
+                // extranos para el XML,
+                // realizamos una decodificacion y recodificacion para asi
+                // homogenizar el formato.
+                if (Base64.isBase64(data) && (XMLConstants.BASE64_ENCODING.equals(encoding) || encoding.toLowerCase().equals("base64"))) { //$NON-NLS-1$
+                    LOGGER.info("El documento se ha indicado como Base64, se insertara como tal en el XML"); //$NON-NLS-1$
+
+                    // Adicionalmente, si es un base 64 intentamos obtener
+                    // el tipo del contenido
+                    // decodificado para asi reestablecer el MimeType.
+                    final byte[] decodedData = Base64.decode(data, 0, data.length, false);
+                    final MimeHelper mimeTypeHelper = new MimeHelper(decodedData);
+                    final String tempMimeType = mimeTypeHelper.getMimeType();
+                    mimeType = tempMimeType != null ? tempMimeType : XMLConstants.DEFAULT_MIMETYPE;
+                    dataElement.setAttributeNS(null, MIMETYPE_STR, mimeType);
+                    dataElement.setTextContent(new String(data));
+                } else {
+                    if (XMLConstants.BASE64_ENCODING.equals(encoding)) {
+                        LOGGER.info("El documento se ha indicado como Base64, pero no es un Base64 valido. Se convertira a Base64 antes de insertarlo en el XML y se declarara la transformacion"); //$NON-NLS-1$
+                    } else {
+                        LOGGER.info("El documento se considera binario, se convertira a Base64 antes de insertarlo en el XML y se declarara la transformacion"); //$NON-NLS-1$
+                    }
+
+                    // Identificamos el MimeType
+                    if (XMLConstants.DEFAULT_MIMETYPE.equals(mimeType)) {
+                        final MimeHelper mimeTypeHelper = new MimeHelper(data);
+                        final String tempMimeType = mimeTypeHelper.getMimeType();
+                        mimeType = tempMimeType != null ? tempMimeType : XMLConstants.DEFAULT_MIMETYPE;
+                    }
+                    dataElement.setAttributeNS(null, MIMETYPE_STR, mimeType);
+                    dataElement.setTextContent(Base64.encode(data));
+                    wasEncodedToBase64 = true;
+                }
+                isBase64 = true;
+                encoding = XMLConstants.BASE64_ENCODING;
+                dataElement.setAttributeNS(null, ENCODING_STR, encoding);
             }
-            else {
-                mimeType = "hash/sha1"; //$NON-NLS-1$
+            catch (final Exception ex) {
+                throw new AOException("Error al convertir los datos a base64", ex, XMLErrorCode.Internal.INTERNAL_XML_SIGNING_ERROR); //$NON-NLS-1$
             }
-
-            dataElement.setAttributeNS(null, ID_IDENTIFIER, contentId);
-            dataElement.setAttributeNS(null, MIMETYPE_STR, mimeType);
-            dataElement.setAttributeNS(null, ENCODING_STR, encoding);
-
-            dataElement.setTextContent(Base64.encode(digestValue));
-            isBase64 = true;
-
-            // FIN BLOQUE EXPLICITO
         }
 
         // ***************************************************

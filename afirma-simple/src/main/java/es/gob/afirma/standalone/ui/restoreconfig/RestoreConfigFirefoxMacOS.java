@@ -16,7 +16,7 @@ import es.gob.afirma.standalone.SimpleAfirmaMessages;
 import es.gob.afirma.standalone.configurator.common.ConfiguratorUtil;
 import es.gob.afirma.standalone.configurator.common.FirefoxCertUtil;
 import es.gob.afirma.standalone.configurator.common.UnixUtils;
-import es.gob.afirma.standalone.so.macos.ShellScript;
+import es.gob.afirma.standalone.configurator.common.macos.MacUtils;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
@@ -101,7 +101,7 @@ final class RestoreConfigFirefoxMacOS {
 
 		// Preparamos el comando para instalar el nuevo certificado
 		String command = getImportCertCommand(escapePath(certUtilPath), profile, certFile);
-		RestoreConfigMacOSXUtils.writeScriptFile(this.scriptFile, command, true);
+		MacUtils.writeScriptFile(command, this.scriptFile, true);
 	}
 
 	/**
@@ -127,7 +127,7 @@ final class RestoreConfigFirefoxMacOS {
 
 		// Preparamos el comando para la eliminacion del certificado anterior si existiese
 		String command = getRemoveCertCommand(escapePath(certUtilPath), profile);
-		RestoreConfigMacOSXUtils.writeScriptFile(this.scriptFile, command, true);
+		MacUtils.writeScriptFile(command, this.scriptFile, true);
 	}
 
 	/**
@@ -145,13 +145,16 @@ final class RestoreConfigFirefoxMacOS {
 		final boolean sqlDb = new File(profile.getProfileDir(), "pkcs11.txt").exists(); //$NON-NLS-1$
 		final String profileRef = (sqlDb ? "sql:" : "") //$NON-NLS-1$ //$NON-NLS-2$
 				+ escapePath(profile.getProfileDir().getAbsolutePath());
+		final String passwordParam = profile.getPasswordFile() != null
+				? " -f " + escapePath(profile.getPasswordFile().getAbsolutePath())
+				: ""; //$NON-NLS-1$ //$NON-NLS-2$
 
 		return String.format(
 				"max=$(%1$s -L -d %2$s %4$s | grep Autofirma | wc -l);" //$NON-NLS-1$
 				+ "for ((i=0; i<$max; i++));" //$NON-NLS-1$
 				+ "do %1$s -D -d %2$s -n \"%3$s\";" //$NON-NLS-1$
 				+ "done", //$NON-NLS-1$
-				certUtilPath, profileRef, alias);
+				certUtilPath, profileRef, alias, passwordParam);
 	}
 
 	/**
@@ -224,9 +227,9 @@ final class RestoreConfigFirefoxMacOS {
 	private void addCertUtilDirInPath(final String certUtilDir) throws IOException {
 		String escapedCertUtilDirPath = escapePath(certUtilDir);
 		final String exportPath = COMMAND_EXPORT_PATH + escapedCertUtilDirPath;
-		RestoreConfigMacOSXUtils.writeScriptFile(this.scriptFile, exportPath, false);
+		MacUtils.writeScriptFile(exportPath, this.scriptFile, false);
 		final String exportLibraryPath = COMMAND_EXPORT_LIBRARY_LD + escapedCertUtilDirPath;
-		RestoreConfigMacOSXUtils.writeScriptFile(this.scriptFile, exportLibraryPath, true);
+		MacUtils.writeScriptFile(exportLibraryPath, this.scriptFile, true);
 	}
 
 	/**
@@ -377,7 +380,7 @@ final class RestoreConfigFirefoxMacOS {
 	 */
 	private void editFile(final File file, final byte[] content) throws IOException {
 
-		// Si no tenemos permisos de escritura es probablemente porque el perfile fue creado
+		// Si no tenemos permisos de escritura es probablemente porque el perfil fue creado
 		// al ejecutarse en modo administrador, así que debemos convertir al usuario en el propietario
 		// IMPORTANTE: Este codigo solo se ejecuta sobre los perfiles de Mozilla del usuario
 		// activo
@@ -416,9 +419,8 @@ final class RestoreConfigFirefoxMacOS {
 			if (user != null) {
 				final String filePath = escapePath(file.getAbsolutePath());
 				final String command = String.format("chown -f %s %s", user, filePath); //$NON-NLS-1$
-				RestoreConfigMacOSXUtils.writeScriptFile(this.scriptFile, command, false);
-				final ShellScript script = new ShellScript(this.scriptFile, false);
-				script.runAsAdministrator();
+				MacUtils.writeScriptFile(command, this.scriptFile,false);
+				MacUtils.executeScriptFile(this.scriptFile, true, false);
 			}
 		}
 		catch (final Exception e) {

@@ -29,8 +29,6 @@ import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import javax.swing.JOptionPane;
-
 import es.gob.afirma.core.misc.LoggerUtil;
 import es.gob.afirma.standalone.configurator.common.CertUtil;
 import es.gob.afirma.standalone.configurator.common.CertUtil.CertPack;
@@ -150,7 +148,7 @@ final class ConfiguratorWindows implements Configurator {
 		try {
 			window.print(Messages.getString("ConfiguratorWindows.27")); //$NON-NLS-1$
 			final Path cmd = WindowsCmdExecutor.copyCmdFromResources("windows/autofirma-addpath.ps1"); //$NON-NLS-1$
-			WindowsCmdExecutor.executePathPs(cmd, WAITING_TIME_IN_SECONDS, appDir.getAbsolutePath());
+			WindowsCmdExecutor.executePowerShellScript(cmd, WAITING_TIME_IN_SECONDS, appDir.getAbsolutePath());
 			window.print(Messages.getString("ConfiguratorWindows.29")); //$NON-NLS-1$
 		} catch (final Exception e) {
 			LOGGER.log(Level.WARNING, "No se pudo agregar correctamente la ruta de instalacion de la variable PATH", e); //$NON-NLS-1$
@@ -258,7 +256,7 @@ final class ConfiguratorWindows implements Configurator {
 		LOGGER.info("Eliminamos la entrada de Autofirma en el PATH"); //$NON-NLS-1$
 		try {
 			final Path cmd = WindowsCmdExecutor.copyCmdFromResources("windows/autofirma-removepath.ps1"); //$NON-NLS-1$
-			WindowsCmdExecutor.executePathPs(cmd, WAITING_TIME_IN_SECONDS, getApplicationDirectory().getAbsolutePath());
+			WindowsCmdExecutor.executePowerShellScript(cmd, WAITING_TIME_IN_SECONDS, getApplicationDirectory().getAbsolutePath());
 		} catch (final Exception e) {
 			LOGGER.log(Level.WARNING, "No se pudo eliminar correctamente la ruta de instalacion de la variable PATH", e); //$NON-NLS-1$
 		}

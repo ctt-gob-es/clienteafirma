@@ -9,13 +9,12 @@
 
 package es.gob.afirma.ui.core.jse.certificateselection;
 
-import java.awt.Component;
+import java.awt.*;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.lang.reflect.Method;
 import java.security.cert.CertificateEncodingException;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
@@ -27,6 +26,7 @@ import java.util.logging.Logger;
 import javax.swing.JOptionPane;
 
 import es.gob.afirma.core.AOCancelledOperationException;
+import es.gob.afirma.core.misc.AOFileUtils;
 import es.gob.afirma.core.misc.AOUtil;
 import es.gob.afirma.core.misc.Platform;
 import es.gob.afirma.core.misc.Platform.OS;
@@ -52,61 +52,45 @@ public final class CertificateUtils {
 	 * @param certificate Certificado que deseamos abrir. */
 	public static void openCert(final Component parent, final X509Certificate certificate) {
 
-		// Si estamos en macOS, tratamos de abrir el certificado mediante QuickLook con un script
-		if (Platform.getOS() == OS.MACOSX) {
-			try {
-				final File certFile = saveTemp(certificate.getEncoded(), CERTIFICATE_DEFAULT_EXTENSION);
-				certFile.deleteOnExit();
-				runMacOsScript("qlmanage -p " + certFile.getAbsolutePath().replace(" ", "\\ ")); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-				return;
-			} catch (final Exception e) {
-				LOGGER.warning("No ha sido posible abrir el certificado mediante QuickLook: " + e); //$NON-NLS-1$
-			}
+		// Guardamos el certificado en un fichero temporal en disco para abrirlo
+		File certFile;
+		try {
+			certFile = createTempFile(certificate.getEncoded(), CERTIFICATE_DEFAULT_EXTENSION);
 		}
-		else {
-			// Tratamos de abrir el certificado en Java 6
-			Class<?> desktopClass;
-			try {
-				desktopClass = Class.forName("java.awt.Desktop"); //$NON-NLS-1$
-			}
-			catch (final ClassNotFoundException e) {
-				desktopClass = null;
-			}
+		catch (final Exception e) {
+			certFile = null;
 
-			if (desktopClass != null) {
-				LOGGER.info("Se visualizan los datos del certificado con numero de serie: " + AOUtil.hexify(certificate.getSerialNumber().toByteArray(), false));  //$NON-NLS-1$
+		}
+
+		// Si se pudo guardar el certificado en un temporal, intentamos abrirlo
+		if (certFile != null) {
+			LOGGER.info("Se van a visualizar los datos del certificado con numero de serie: " + AOUtil.hexify(certificate.getSerialNumber().toByteArray(), false));  //$NON-NLS-1$
+
+			// Si estamos en macOS, tratamos de abrir el certificado mediante QuickLook con un script
+			if (Platform.getOS() == OS.MACOSX) {
 				try {
-					final File certFile = saveTemp(certificate.getEncoded(), CERTIFICATE_DEFAULT_EXTENSION);
-					final Method getDesktopMethod = desktopClass.getDeclaredMethod("getDesktop", (Class[]) null); //$NON-NLS-1$
-					final Object desktopObject = getDesktopMethod.invoke(null, (Object[]) null);
-					final Method openMethod = desktopClass.getDeclaredMethod("open", File.class); //$NON-NLS-1$
-					openMethod.invoke(desktopObject, certFile);
+					runMacOsScript("qlmanage -p " + certFile.getAbsolutePath().replace(" ", "\\ ")); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+					return;
+				}
+				catch (final Exception e) {
+					LOGGER.warning("No ha sido posible abrir el certificado mediante QuickLook: " + e); //$NON-NLS-1$
+				}
+			}
+			// En el resto de sistemas, usaremos la aplicación por defecto del sistema
+			else {
+				try {
+					Desktop.getDesktop().open(certFile);
 					return;
 				}
 				catch (final Exception e) {
 					LOGGER.warning("No ha sido posible abrir el certificado: " + e); //$NON-NLS-1$
 				}
 			}
-
-			// En Windows con entornos Java 5 intentamos abrirlo manualmente
-			if (Platform.getOS() == OS.WINDOWS) {
-				LOGGER.info("Se visualizan mediante una llamada al sistema los datos del certificado con numero de serie: " + AOUtil.hexify(certificate.getSerialNumber().toByteArray(), false));  //$NON-NLS-1$
-				try {
-					final File certFile = saveTemp(certificate.getEncoded(), CERTIFICATE_DEFAULT_EXTENSION);
-					new ProcessBuilder(
-							"cmd", "/C", "start", "\"" + CertificateSelectionDialogMessages.getString("CertificateUtils.0") + "\"", "\"" + certFile.getAbsolutePath() + "\"" //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$ //$NON-NLS-5$ //$NON-NLS-6$ //$NON-NLS-7$ //$NON-NLS-8$
-							).start();
-					return;
-				}
-				catch (final Exception e) {
-					LOGGER.warning("No ha sido posible abrir el certificado mediante llamada por consola: " + e); //$NON-NLS-1$
-				}
-			}
 		}
 
-		// Si no podemos abrirlo, lo guardamos en disco
+		// Si no podemos abrirlo, ofrecemos al usuario el poder guardarlo en disco
 		try {
-			LOGGER.info("Se guarda en disco el certificado con numero de serie: " + AOUtil.hexify(certificate.getSerialNumber().toByteArray(), false));  //$NON-NLS-1$
+			LOGGER.info("Se va a guardar en disco el certificado con numero de serie: " + AOUtil.hexify(certificate.getSerialNumber().toByteArray(), false));  //$NON-NLS-1$
 	    	AOUIFactory.getSaveDataToFile(
     			certificate.getEncoded(),
     			CertificateSelectionDialogMessages.getString("CertificateUtils.1"),  //$NON-NLS-1$
@@ -144,23 +128,17 @@ public final class CertificateUtils {
 		}
 	}
 
-    private static boolean saveFile(final File file, final byte[] dataToSave) throws IOException {
-    	try (
-			final OutputStream fos = new FileOutputStream(file);
-		) {
-    		fos.write(dataToSave);
-    	}
-    	return true;
+
+    private static File createTempFile(final byte[] data, final String suffix) throws IOException {
+
+    	final File tempFile = AOFileUtils.createTempFileWithBasicPermissions("afirma", suffix, null); //$NON-NLS-1$
+    	tempFile.deleteOnExit();
+		try (final OutputStream fos = new FileOutputStream(tempFile)) {
+			fos.write(data);
+		}
+    	return tempFile;
     }
 
-    private static File saveTemp(final byte[] data, final String suffix) throws IOException {
-    	final File tempFile = File.createTempFile("afirma", suffix); //$NON-NLS-1$
-    	tempFile.deleteOnExit();
-    	if (saveFile(tempFile, data)) {
-    		return tempFile;
-    	}
-    	return null;
-    }
 
 	/**
 	 * Indica si un certificado est&aacute; fuera de su periodo de vigencia.

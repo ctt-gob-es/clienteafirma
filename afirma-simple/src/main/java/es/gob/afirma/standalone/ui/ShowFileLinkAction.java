@@ -27,6 +27,7 @@ import javax.swing.JOptionPane;
 import javax.swing.Timer;
 
 import es.gob.afirma.core.AOCancelledOperationException;
+import es.gob.afirma.core.misc.AOFileUtils;
 import es.gob.afirma.core.ui.AOUIFactory;
 import es.gob.afirma.core.ui.GenericFileFilter;
 import es.gob.afirma.standalone.SimpleAfirmaMessages;
@@ -96,30 +97,17 @@ public final class ShowFileLinkAction {
     }
 
     private static File createTempFile(final DataFileInfo info) throws IOException {
-        final Path tempDirectory = new File(System.getProperty("java.io.tmpdir")).toPath(); //$NON-NLS-1$
 
-        // Cuando sea posible, le asignaremos permisos solo al propietario del fichero por seguridad
-        final Path tempPath;
-        if (Files.getFileAttributeView(tempDirectory, PosixFileAttributeView.class) != null) {
-            tempPath = Files.createTempFile(
-                tempDirectory,
-                "afirma", //$NON-NLS-1$
-                "." + info.getExtension(), //$NON-NLS-1$
-                PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")) //$NON-NLS-1$
-            );
-        }
-        else {
-            tempPath = File.createTempFile("afirma", "." + info.getExtension(), tempDirectory.toFile()).toPath(); //$NON-NLS-1$ //$NON-NLS-2$
-        }
+       final File tempFile = AOFileUtils.createTempFileWithBasicPermissions(
+               "afirma", "." + info.getExtension(), null);
+        tempFile.deleteOnExit();
 
         // Guardamos el contenido
-        final File tempFile = tempPath.toFile();
         try (
             final OutputStream bos = new BufferedOutputStream(new FileOutputStream(tempFile));
         ) {
             bos.write(info.getData());
         }
-        tempFile.deleteOnExit();
 
         return tempFile;
     }

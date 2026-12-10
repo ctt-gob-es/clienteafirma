@@ -13,7 +13,12 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.attribute.FileAttribute;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Properties;
+import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -129,8 +134,12 @@ public final class StorageConfig {
 					"El directorio temporal no ha podido determinarse por la variable de entorno 'java.io.tmpdir': " + e //$NON-NLS-1$
 				);
 				try {
-					final File tmpFile = File.createTempFile("tmp", null); //$NON-NLS-1$
-					tmpDir = new File(tmpFile.getParentFile().getAbsolutePath());
+					// Creamos un fichero temporal sin permisos solo para obtener el directorio temporal donde se crea
+					final FileAttribute<Set<PosixFilePermission>> attr = PosixFilePermissions.asFileAttribute(
+							PosixFilePermissions.fromString("---------") //$NON-NLS-1$
+					);
+					final File tmpFile = Files.createTempFile("tmp", null, attr).toFile(); //$NON-NLS-1$
+					tmpDir = tmpFile.getParentFile();
 					tmpFile.deleteOnExit();
 				}
 				catch (final Exception e1) {

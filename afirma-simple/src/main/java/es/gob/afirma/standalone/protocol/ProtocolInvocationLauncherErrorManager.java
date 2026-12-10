@@ -25,7 +25,7 @@ import es.gob.afirma.signers.pkcs7.BinaryErrorCode;
 import es.gob.afirma.signers.xades.XAdESErrorCode;
 import es.gob.afirma.signers.xml.XMLErrorCode;
 import es.gob.afirma.standalone.SimpleErrorCode;
-import es.gob.afirma.standalone.so.macos.MacUtils;
+import es.gob.afirma.standalone.configurator.common.macos.MacUtils;
 import es.gob.afirma.standalone.ui.ProgressInfoDialogManager;
 
 /** Gestiona los errores de la ejecuci&oacute;n del Cliente Afirma en una invocaci&oacute;n

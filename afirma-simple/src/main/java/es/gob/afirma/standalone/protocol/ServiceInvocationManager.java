@@ -21,7 +21,7 @@ import javax.swing.Timer;
 
 import es.gob.afirma.core.misc.Platform;
 import es.gob.afirma.core.misc.protocol.ProtocolVersion;
-import es.gob.afirma.standalone.so.macos.MacUtils;
+import es.gob.afirma.standalone.configurator.common.macos.MacUtils;
 
 /** Gestor de la invocaci&oacute;n por <i>socket</i>. */
 public final class ServiceInvocationManager {

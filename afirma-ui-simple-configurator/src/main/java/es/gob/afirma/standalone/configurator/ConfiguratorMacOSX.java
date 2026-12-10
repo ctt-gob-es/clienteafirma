@@ -44,6 +44,7 @@ import es.gob.afirma.standalone.configurator.common.CertUtil;
 import es.gob.afirma.standalone.configurator.common.CertUtil.CertPack;
 import es.gob.afirma.standalone.configurator.common.ConfiguratorUtil;
 import es.gob.afirma.standalone.configurator.common.UnixUtils;
+import es.gob.afirma.standalone.configurator.common.macos.MacUtils;
 import es.gob.afirma.standalone.plugins.AfirmaPlugin;
 import es.gob.afirma.standalone.plugins.manager.PluginsManager;
 
@@ -61,8 +62,6 @@ final class ConfiguratorMacOSX implements Configurator {
 	private static final String GET_USERS_COMMAND = "dscacheutil -q user"; //$NON-NLS-1$
 	private static final String USER_DIR_LINE_HEADER = "dir: "; //$NON-NLS-1$
 	private static final String USER_DIR_LINE_PREFIX = USER_DIR_LINE_HEADER + "/Users/"; //$NON-NLS-1$
-	private static final String GET_USER_SCRIPTS_NAME = "scriptGetUsers";//$NON-NLS-1$
-	private static final String SCRIPT_EXT = ".sh";//$NON-NLS-1$
 	private static final String MAC_SCRIPT_NAME = "installCerScript"; //$NON-NLS-1$
 	private static final String MAC_SCRIPT_EXT = ".sh"; //$NON-NLS-1$
 
@@ -105,8 +104,7 @@ final class ConfiguratorMacOSX implements Configurator {
 
 		// Generamos un fichero que utilizaremos para guardar y ejecutar AppleScripts
 		try {
-			scriptFile = File.createTempFile(MAC_SCRIPT_NAME, MAC_SCRIPT_EXT);
-			UnixUtils.addAllOwnerPermissionsToFile(scriptFile);
+			scriptFile = MacUtils.newScriptFile();
 		}
 		catch(final Exception e) {
 			console.print(Messages.getString("ConfiguratorMacOSX.18"));  //$NON-NLS-1$
@@ -145,7 +143,6 @@ final class ConfiguratorMacOSX implements Configurator {
 
 		// Desinstalamos de los almacenes cualquier certificado anterior generado para este proposito
 		console.print(Messages.getString("ConfiguratorMacOSX.15")); //$NON-NLS-1$
-
 		uninstallProcess(appDir);
 
 		// Se instalan los certificados en el almacen de Apple
@@ -277,11 +274,7 @@ final class ConfiguratorMacOSX implements Configurator {
 			return;
 		}
 
-		boolean passwordValidated;
-		do {
-			passwordValidated = true;
-			uninstallProcess(resourcesDir);
-		} while (!passwordValidated);
+		uninstallProcess(resourcesDir);
 
 		// Listamos los plugins instalados
 		List<AfirmaPlugin> plugins = null;
@@ -415,7 +408,7 @@ final class ConfiguratorMacOSX implements Configurator {
 		// tendremos que buscar cada uno de ellos, sacar su hash y usar este hash en el comando
 		// de eliminacion de certificados.
 
-		boolean certFound = false;
+		boolean certFound;
 		do {
 			final List<String> params = new ArrayList<>();
 			params.add("security"); //$NON-NLS-1$
@@ -437,7 +430,7 @@ final class ConfiguratorMacOSX implements Configurator {
 				// Se ha encontrado un certificado con el CN indicado
 				certFound = true;
 
-				byte[] output = null;
+				byte[] output;
 				try (final InputStream outStream = process.getInputStream()) {
 					output = AOUtil.getDataFromInputStream(outStream);
 				}
@@ -471,11 +464,6 @@ final class ConfiguratorMacOSX implements Configurator {
 				}
 				if (errorOutput != null) {
 					final String errorMsg = new String(errorOutput);
-
-					// No se encontraron mas instancias del certificado en el almacen
-					if (errorMsg.contains("SecKeychainSearchCopyNext")) { //$NON-NLS-1$
-						certFound = false;
-					}
 					LOGGER.info("Salida de error: " + errorMsg); //$NON-NLS-1$
 
 				}
@@ -619,8 +607,8 @@ final class ConfiguratorMacOSX implements Configurator {
 			try (
 					final InputStream resIs = ps.getInputStream();
 					final BufferedReader resReader = new BufferedReader(
-							new InputStreamReader(resIs));
-					) {
+							new InputStreamReader(resIs))
+            ) {
 				while ((line = resReader.readLine()) != null) {
 					if (line.contains("Firefox.app") //$NON-NLS-1$
 							|| line.contains("FirefoxNightly.app") //$NON-NLS-1$
@@ -658,7 +646,7 @@ final class ConfiguratorMacOSX implements Configurator {
 			// establecen un tamano de salida razonable para el comando.
 			try (	final InputStream resIs = new ByteArrayInputStream(o.toString().getBytes());
 					final InputStreamReader isReader = new InputStreamReader(resIs);
-					final BufferedReader resReader = new BufferedReader(isReader); ) {
+					final BufferedReader resReader = new BufferedReader(isReader)) {
 				String line;
 				while ((line = resReader.readLine()) != null) {
 					if (line.startsWith(USER_DIR_LINE_PREFIX)){
@@ -666,7 +654,7 @@ final class ConfiguratorMacOSX implements Configurator {
 					}
 				}
 			}
-			userDirs = dirs.toArray(new String[dirs.size()]);
+			userDirs = dirs.toArray(new String[0]);
 		}
 		catch (final Exception e) {
 			LOGGER.log(Level.SEVERE, "Error al obtener el listado de usuarios del sistema", e); //$NON-NLS-1$
@@ -681,13 +669,12 @@ final class ConfiguratorMacOSX implements Configurator {
 	 * @throws IOException Cuando no se pueda crear el fichero de <i>script</i>. */
 	private static File createGetUsersScript() throws IOException {
 		final StringBuilder script = new StringBuilder(GET_USERS_COMMAND);
-		final File usersScriptFile = File.createTempFile(GET_USER_SCRIPTS_NAME, SCRIPT_EXT);
+		final File usersScriptFile = MacUtils.newScriptFile();
 		try {
-			ConfiguratorMacUtils.writeScriptFile(script, usersScriptFile, true);
+			MacUtils.writeScriptFile(script, usersScriptFile, true);
 		} catch (final IOException e) {
 			LOGGER.log(Level.WARNING, "Ha ocurrido un error al escribir en disco el script de obtencion de usuarios: " + e, e); //$NON-NLS-1$
 		}
-		UnixUtils.addAllOwnerPermissionsToFile(usersScriptFile);
 
 		return usersScriptFile;
 	}

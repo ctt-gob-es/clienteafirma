@@ -20,6 +20,7 @@ import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.logging.Logger;
 
+import es.gob.afirma.core.misc.AOFileUtils;
 import es.gob.afirma.core.misc.AOUtil;
 import es.gob.afirma.core.misc.LoggerUtil;
 import es.gob.afirma.core.misc.Platform;
@@ -121,6 +122,8 @@ public final class MozillaKeyStoreUtilitiesWindows {
 				else {
 					tmp = Files.createTempDirectory("nss").toFile(); //$NON-NLS-1$
 				}
+				// Establecemos permisos completos para el propietario para el directorio
+				AOFileUtils.setAllOwnerPermissions(tmp);
 
 				// Copiamos la biblioteca de acceso y luego sus dependencias. Las dependencias las
 				// recuperamos indicando cadena vacia para que nos las devuelva sin path
@@ -138,10 +141,15 @@ public final class MozillaKeyStoreUtilitiesWindows {
 				    );
 				}
 
+				// Se modifican los permisos para retirar los de escritura pero permitir la lectura para el
+				// resto de usuario
+				AOFileUtils.setPermissions(tmp, true, false, true);
+
+				// Si se ha copiado correctamente el NSS, devolvemos la ruta del temporal. Si no, usaremos
+				// el directorio por defecto de NSS
 				if (new File(tmp, SOFTOKN3_DLL).isFile()) {
 					dir = tmp.getCanonicalPath();
 				}
-
 				else {
 					LOGGER.warning(
 						"No se ha podido duplicar NSS encontrado en '" + LoggerUtil.getCleanUserHomePath(dir) + "' a un directorio temporal" //$NON-NLS-1$ //$NON-NLS-2$

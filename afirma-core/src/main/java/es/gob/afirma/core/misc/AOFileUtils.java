@@ -16,13 +16,8 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
-import java.nio.file.attribute.AclEntry;
-import java.nio.file.attribute.AclEntryFlag;
-import java.nio.file.attribute.AclEntryPermission;
-import java.nio.file.attribute.AclEntryType;
-import java.nio.file.attribute.AclFileAttributeView;
-import java.nio.file.attribute.PosixFilePermission;
-import java.nio.file.attribute.UserPrincipal;
+import java.nio.file.Path;
+import java.nio.file.attribute.*;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -49,26 +44,41 @@ public final class AOFileUtils {
 	/** Valor bandera para indicar si la variable posixSupported se ha inicializado. */
 	private static boolean posixSupportDefined = false;
 
+	private static File DEFAULT_TEMP_DIR;
+	static {
+		try {
+			DEFAULT_TEMP_DIR = new File(System.getProperty("java.io.tmpdir")); //$NON-NLS-1$
+		}
+		catch (final Exception e) {
+			LOGGER.log(Level.SEVERE, "No se ha podido obtener el directorio temporal del sistema", e); //$NON-NLS-1$
+			DEFAULT_TEMP_DIR = null;
+		}
+	}
 
 	private AOFileUtils() {
 		// No permitimos la instanciacion
 	}
 
-	/** Guarda los datos en un temporal.
+	/**
+	 * Guarda los datos en un temporal solo accesible para el usuario propietario.
 	 * @param data Datos a guardar.
 	 * @return Fichero temporal.
-	 * @throws IOException Cuando ocurre un error al leer los datos o crear el temporal. */
+	 * @throws IOException Cuando ocurre un error al leer los datos o crear el temporal.
+	 */
 	public static File createTempFile(final byte[] data) throws IOException {
 
-		// Creamos un fichero temporal
-		final File tempFile = File.createTempFile("afirma", null); //$NON-NLS-1$
+		// Creamos un fichero temporal con permisos solo para el propietario
+		FileAttribute<Set<PosixFilePermission>> attr = PosixFilePermissions.asFileAttribute(
+				PosixFilePermissions.fromString("rw-------") //$NON-NLS-1$
+		);
+		final Path tempFilePath = Files.createTempFile("afirma", null, attr); //$NON-NLS-1$
 		try (
-			final OutputStream fos = new FileOutputStream(tempFile);
+			final OutputStream fos = new FileOutputStream(tempFilePath.toFile());
 		) {
 			fos.write(data);
 			fos.flush();
         }
-		return tempFile;
+		return tempFilePath.toFile();
 	}
 
 	/** Acorta, con puntos suspensivos en la mitad, un nombre de ruta de fichero.
@@ -159,6 +169,68 @@ public final class AOFileUtils {
     	}
     	return true;
     }
+
+	/**
+	 * Concede permisos de lectura, escritura y ejecuci&oacute;n al propietario y solo al propietario.
+	 * @param file Fichero al que se conceden los permisos.
+	 * @return {@code true} si se pudieron establecer los tres permisos.
+	 */
+	public static boolean setAllOwnerPermissions(final File file) {
+		if (file == null) {
+			throw new IllegalArgumentException("El fichero no puede ser nulo"); //$NON-NLS-1$
+		}
+
+		final boolean readable = file.setReadable(true, true);
+		final boolean writable = file.setWritable(true, true);
+		final boolean executable = file.setExecutable(true, true);
+
+		if (!readable || !writable || !executable) {
+			LOGGER.warning(
+					"No se han podido establecer todos los permisos del propietario para '" //$NON-NLS-1$
+							+ LoggerUtil.getCleanUserHomePath(file.getAbsolutePath()) + "'" //$NON-NLS-1$
+			);
+			return false;
+		}
+		return true;
+	}
+
+	/**
+	 * Crea un fichero temporal solo con permisos de lectura y escritura para el propietario.
+	 * @param prefix Prefijo del nombre del fichero temporal.
+	 * @param suffix Sufijo del nombre del fichero temporal o nulo.
+	 * @param directory Directorio en el que se crear&aacute; el fichero temporal o nulo para usar el directorio temporal por defecto.
+	 * @return Fichero temporal.
+	 */
+	public static File createTempFileWithBasicPermissions(final String prefix, final String suffix, final File directory) throws IOException {
+
+		final File tempDir = directory != null ? directory : DEFAULT_TEMP_DIR; //$NON-NLS-1$
+
+		// Cuando sea posible, le asignaremos permisos solo al propietario del fichero por seguridad
+		final File tempFile;
+		FileAttribute<?> attrs = PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")); //$NON-NLS-1$
+		if (tempDir != null && Files.getFileAttributeView(tempDir.toPath(), PosixFileAttributeView.class) != null) {
+			Path tempPath;
+			if (tempDir != null) {
+				tempPath = Files.createTempFile(tempDir.toPath(), prefix, suffix, attrs);
+			}
+			else {
+				tempPath = Files.createTempFile(prefix, suffix, attrs);
+			}
+			tempFile = tempPath.toFile();
+		}
+		else {
+			tempFile = File.createTempFile(prefix, suffix, tempDir); //$NON-NLS-1$ //$NON-NLS-2$
+			final boolean removeReadPermissions = tempFile.setReadable(false, false);
+			final boolean removeWritePermissions = tempFile.setWritable(false, false);
+			final boolean readable = tempFile.setReadable(true, true);
+			final boolean writable = tempFile.setWritable(true, true);
+			boolean executable = tempFile.setExecutable(false, false);
+			if (!removeReadPermissions || !removeWritePermissions || !readable || !writable || !executable) {
+				LOGGER.warning("No se han podido limitar los permisos del fichero temporal: " + tempFile.getAbsolutePath()); //$NON-NLS-1$
+			}
+		}
+		return tempFile;
+	}
 
 	/**
 	 * Establece permisos de lectura y escritura de un fichero para todos los usuarios.
@@ -295,4 +367,6 @@ public final class AOFileUtils {
 	private static AclFileAttributeView getAclAttributes(final File file) {
 	    return Files.getFileAttributeView(file.toPath(), AclFileAttributeView.class);
 	}
+
+
 }
