@@ -23,8 +23,8 @@ SetCompressor lzma
   
 ;Definimos el valor de la variable VERSION, en caso de no definirse en el script
 ;podria ser definida en el compilador
-!define VERSION "1.9"
-!define FILE_VERSION "1.9.0.0"
+!define VERSION "1.9.1"
+!define FILE_VERSION "1.9.1.0"
 
 VIProductVersion "${FILE_VERSION}"
 VIFileVersion "${FILE_VERSION}"
@@ -37,6 +37,7 @@ VIAddVersionKey "FileDescription" "Autofirma (32 bits)"
 ;--------------------------------
 ;Paginas del instalador
   
+  !define MUI_PAGE_CUSTOMFUNCTION_PRE CheckWindowsVersion
   ;Mostramos la pagina de bienvenida
   !insertmacro MUI_PAGE_WELCOME
   ;Pagina donde mostramos el contrato de licencia 
@@ -74,6 +75,19 @@ Var Firefox_Integration_Checkbox_State
 Var INSTALL_JRE 
 
 !define SECTION_ON ${SF_SELECTED} # 0x1
+
+Function CheckWindowsVersion
+
+	ReadRegStr $0 HKLM \
+        "SOFTWARE\Microsoft\Windows NT\CurrentVersion" \
+        "CurrentBuildNumber"
+
+    ${If} $0 >= 22000
+        MessageBox MB_ICONSTOP|MB_OK "Autofirma de 32 bits no es compatible con Windows 11. La instalación será cancelada."
+        Quit
+    ${EndIf}
+
+FunctionEnd
 
 Function createConfigPage
   !insertmacro MUI_HEADER_TEXT "Opciones de integración avanzadas" "Seleccione las opciones de integración que desee que configure Autofirma"

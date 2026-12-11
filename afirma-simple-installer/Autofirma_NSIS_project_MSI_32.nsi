@@ -23,8 +23,8 @@ SetCompressor lzma
   
 ;Definimos el valor de la variable VERSION, en caso de no definirse en el script
 ;podria ser definida en el compilador
-!define VERSION "1.9"
-!define FILE_VERSION "1.9.0.0"
+!define VERSION "1.9.1"
+!define FILE_VERSION "1.9.1.0"
 
 VIProductVersion "${FILE_VERSION}"
 VIFileVersion "${FILE_VERSION}"
@@ -301,6 +301,16 @@ SectionEnd
 
 
 Function .onInit
+
+	; Detectar Windows 11
+    ReadRegStr $0 HKLM "SOFTWARE\Microsoft\Windows NT\CurrentVersion" "CurrentBuildNumber"
+
+    IntCmp $0 22000 Continue IsWindows11 IsWindows11
+
+    IsWindows11:
+        Quit
+
+    Continue:
 
 	${GetParameters} $R0
 	ClearErrors
