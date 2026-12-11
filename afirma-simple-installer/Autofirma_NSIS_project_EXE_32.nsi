@@ -37,8 +37,9 @@ VIAddVersionKey "FileDescription" "Autofirma (32 bits)"
 ;--------------------------------
 ;Paginas del instalador
   
+  !define MUI_PAGE_CUSTOMFUNCTION_PRE CheckWindowsVersion
   ;Mostramos la pagina de bienvenida
-  !insertmacro MUI_PAGE_WELCOME
+  !insertmacro MUI_PAGE_WELCOME 
   ;Pagina donde mostramos el contrato de licencia 
   !insertmacro MUI_PAGE_LICENSE $(LICENSE)
   ;Pagina donde se selecciona el directorio donde instalar nuestra aplicacion
@@ -76,13 +77,28 @@ Var IS_UPDATE
 
 !define SECTION_ON ${SF_SELECTED} # 0x1
 
+Function CheckWindowsVersion
+
+    ReadRegStr $0 HKLM \
+        "SOFTWARE\Microsoft\Windows NT\CurrentVersion" \
+        "CurrentBuildNumber"
+
+    ${If} $0 >= 22000
+        MessageBox MB_ICONSTOP|MB_OK $(WIN11_NOT_SUPPORTED)
+        Quit
+    ${EndIf}
+
+FunctionEnd
+
 Function DirectoryPre
+
   ${If} $IS_UPDATE == "true"
     Abort
   ${EndIf}
 FunctionEnd
 
 Function createConfigPage
+
   !insertmacro MUI_HEADER_TEXT $(ADV_OPTIONS) $(INT_OPTIONS)
   
   nsDialogs::Create 1018

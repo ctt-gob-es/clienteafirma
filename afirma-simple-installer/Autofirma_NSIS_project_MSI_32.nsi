@@ -382,6 +382,16 @@ SectionEnd
 
 Function .onInit
 
+	; Detectar Windows 11
+    ReadRegStr $0 HKLM "SOFTWARE\Microsoft\Windows NT\CurrentVersion" "CurrentBuildNumber"
+
+    IntCmp $0 22000 Continue IsWindows11 IsWindows11
+
+    IsWindows11:
+        Quit
+
+    Continue:
+
 	${GetParameters} $R0
 	ClearErrors
 	;Para que el metodo GetOptions no de problemas, se deben proporcionar los parametros con un delimitador inicial como '/'

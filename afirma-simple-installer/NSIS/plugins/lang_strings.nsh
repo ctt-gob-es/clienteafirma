@@ -181,4 +181,11 @@ LangString XADES_SIGNATURE ${LANG_VALENCIAN} "Signatura XMLDSig/XAdES"
 LangString XADES_SIGNATURE ${LANG_GALICIAN} "Firma XMLDSig/XAdES"
 LangString XADES_SIGNATURE ${LANG_BASQUE} "Sinadura: XMLDSig/XAdES"
 
+LangString WIN11_NOT_SUPPORTED ${LANG_SPANISH} "Autofirma de 32 bits no es compatible con Windows 11. La instalación será cancelada."
+LangString WIN11_NOT_SUPPORTED ${LANG_ENGLISH} "32-bit version of Autofirma is not compatible with Windows 11. Installation will be cancelled."
+LangString WIN11_NOT_SUPPORTED ${LANG_CATALAN} "Autofirma de 32 bits no és compatible amb Windows 11. La instal·lació serà cancel·lada."
+LangString WIN11_NOT_SUPPORTED ${LANG_VALENCIAN} "Autofirma de 32 bits no és compatible amb Windows 11. La instal·lació serà cancel·lada."
+LangString WIN11_NOT_SUPPORTED ${LANG_GALICIAN} "A versión de 32 bits de Autofirma non é compatible con Windows 11. A instalación cancelarase."
+LangString WIN11_NOT_SUPPORTED ${LANG_BASQUE} "AutoFirma-ren 32 biteko bertsioa ez da bateragarria Windows 11rekin. Instalazioa bertan behera geratuko da."
+
 
