@@ -83,7 +83,7 @@ Function CheckWindowsVersion
         "CurrentBuildNumber"
 
     ${If} $0 >= 22000
-        MessageBox MB_ICONSTOP|MB_OK "Autofirma de 32 bits no es compatible con Windows 11. La instalación será cancelada."
+        MessageBox MB_ICONSTOP|MB_OK "Autofirma de 32 bits no es compatible con Windows 11 ni con versiones superiores. La instalación será cancelada."
         Quit
     ${EndIf}
 
@@ -150,7 +150,7 @@ FunctionEnd
 ; Configuration General ;
 ;;;;;;;;;;;;;;;;;;;;;;;;;
 ;Nuestro instalador se llamara si la version fuera la 1.0: Ejemplo-1.0.exe
-OutFile Autofirma32/Autofirma_32_v1_9_installer.exe
+OutFile Autofirma32/Autofirma_32_v1_9_1_installer.exe
 
 ;Aqui comprobamos que en la version Inglesa se muestra correctamente el mensaje:
 ;Welcome to the $Name Setup Wizard
@@ -357,7 +357,7 @@ SectionEnd
 
 	!insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
 	!insertmacro MUI_DESCRIPTION_TEXT ${sPrograma} "Archivos necesarios para la ejecución del programa"
-	!insertmacro MUI_DESCRIPTION_TEXT ${sJRE} "Entorno de ejecución de Java. Obligatorio cuando no se encuentra Java en el equipo"
+	!insertmacro MUI_DESCRIPTION_TEXT ${sJRE} "Entorno de ejecución de Java Liberica JDK. Incluye certificados de confianza SSL españoles instalados y la configuración para el uso de herramientas de accesibilidad. Obligatorio cuando no se encuentra Java en el equipo"
 	!insertmacro MUI_FUNCTION_DESCRIPTION_END
 
 Function .onInit

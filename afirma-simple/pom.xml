@@ -5,6 +5,7 @@
 	<modelVersion>4.0.0</modelVersion>
 	<artifactId>afirma-ui-simpleafirma</artifactId>
 	<packaging>jar</packaging>
+	<version>1.9.1</version>
 	
 	<name>afirma-ui-simpleafirma</name>
 	<description>Aplicacion Autofirma</description>

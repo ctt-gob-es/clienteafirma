@@ -136,7 +136,7 @@ FunctionEnd
 ; Configuration General ;
 ;;;;;;;;;;;;;;;;;;;;;;;;;
 ;Nuestro instalador se llamara si la version fuera la 1.0: Ejemplo-1.0.exe
-OutFile Autofirma64/Autofirma_64_v1_9_installer.exe
+OutFile Autofirma64/Autofirma_64_v1_9_1_installer.exe
 
 ;Aqui comprobamos que en la version Inglesa se muestra correctamente el mensaje:
 ;Welcome to the $Name Setup Wizard
@@ -352,7 +352,7 @@ SectionEnd
 
 	!insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
 	!insertmacro MUI_DESCRIPTION_TEXT ${sPrograma} "Archivos necesarios para la ejecución del programa"
-	!insertmacro MUI_DESCRIPTION_TEXT ${sJRE} "Entorno de ejecución de Java. Obligatorio cuando no se encuentra Java en el equipo"
+	!insertmacro MUI_DESCRIPTION_TEXT ${sJRE} "Entorno de ejecución de Java Eclipse Temurin. Incluye proveedor MSCAPI modificado para el manejo de claves mediante Cryptography API: Next-Generation por defecto, certificados de confianza SSL españoles instalados y la configuración para el uso de herramientas de accesibilidad. Obligatorio cuando no se encuentra Java en el equipo"
 	!insertmacro MUI_FUNCTION_DESCRIPTION_END
 
 Function .onInit

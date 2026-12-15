@@ -182,7 +182,8 @@ public final class SimpleAfirma implements PropertyChangeListener, WindowListene
 			"10.0", //$NON-NLS-1$
 			"11.0", // Version LTS //$NON-NLS-1$
 			"17.0", // Version LTS //$NON-NLS-1$
-			"21" // Version LTS //$NON-NLS-1$
+			"21", // Version LTS //$NON-NLS-1$
+			"25" // Version LTS //$NON-NLS-1$
 	};
 
     /** Modo de depuraci&oacute;n para toda la aplicaci&oacute;n. */
