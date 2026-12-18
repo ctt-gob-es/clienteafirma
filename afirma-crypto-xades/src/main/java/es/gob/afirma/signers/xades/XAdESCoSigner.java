@@ -607,26 +607,43 @@ public final class XAdESCoSigner {
 					else if (referenceUri.startsWith("http://") || referenceUri.startsWith("https://")  //$NON-NLS-1$//$NON-NLS-2$
 							|| referenceUri.startsWith("ftp://") || referenceUri.startsWith("file://")) { //$NON-NLS-1$ //$NON-NLS-2$
 
+						// Como no queremos derreferenciar los datos para obtener el digest, reutilizamos el digest de
+						// la referencia original siempre y cuando esté calculada con el mismo algoritmo que vamos a
+						// utilizar para el resto de referencias para evitar problemas de validacion debido a la mezcla
+						// de algoritmos en la misma firma
+
 						// Obtenemos el algoritmo de digest de la referencia original
 						final NodeList digestMethodNodes = currentReference.getElementsByTagNameNS(XMLConstants.DSIGNNS,
 								"DigestMethod"); //$NON-NLS-1$
 
-						final Element digestMethodElement = (Element) digestMethodNodes.item(0);
+						final Element digestMethodElement = digestMethodNodes != null && digestMethodNodes.getLength() > 0
+							? (Element) digestMethodNodes.item(0)
+							: null;
 
 						// Obtenemos el DigestValue de la referencia original
 						final NodeList digestValueNodes = currentReference.getElementsByTagNameNS(XMLConstants.DSIGNNS,
 								"DigestValue"); //$NON-NLS-1$
 
-						final Element digestValueElement = (Element) digestValueNodes.item(0);
+						final Element digestValueElement = digestValueNodes != null && digestValueNodes.getLength() > 0
+							? (Element) digestValueNodes.item(0)
+							: null;
 
 						if (digestMethodElement == null || digestValueElement == null) {
 							throw new AOException("La referencia externa no contiene DigestMethod o DigestValue", //$NON-NLS-1$
 									ErrorCode.Functional.SIGNING_MALFORMED_SIGNATURE); 
 						}
 
-						try {
-							final String originalDigestAlgorithm = digestMethodElement.getAttribute("Algorithm"); //$NON-NLS-1$
+						final String originalDigestAlgorithm = digestMethodElement.getAttribute("Algorithm"); //$NON-NLS-1$
+						if (originalDigestAlgorithm == null || originalDigestAlgorithm.isEmpty()) {
+							throw new AOException("La referencia externa no contiene un algoritmo de DigestMethod", //$NON-NLS-1$
+									ErrorCode.Functional.SIGNING_MALFORMED_SIGNATURE);
+						}
+						if (digestMethodAlgorithm != null && !digestMethodAlgorithm.equals(originalDigestAlgorithm)) {
+							throw new AOException("El algoritmo de Digest de las referencias de la firma es distinto del algoritmo configurado", //$NON-NLS-1$
+									XAdESErrorCode.Functional.MIXED_ALGORITHM_NOT_SUPPORTED);
+						}
 
+						try {
 							final byte[] originalDigestValue = java.util.Base64.getMimeDecoder()
 									.decode(digestValueElement.getTextContent());
 

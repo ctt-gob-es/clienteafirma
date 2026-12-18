@@ -16,6 +16,7 @@ public class XAdESErrorCode {
 
 		public static final ErrorCode FACTURAE_ALREADY_SIGNED			= new ErrorCode("510008", "La factura ya tiene una firma electronica y no admite firmas adicionales"); //$NON-NLS-1$ //$NON-NLS-2$
 		public static final ErrorCode FACTURAE_NEEDED					= new ErrorCode("510009", "La firma requiere que los datos sean FacturaE"); //$NON-NLS-1$ //$NON-NLS-2$
+		public static final ErrorCode MIXED_ALGORITHM_NOT_SUPPORTED		= new ErrorCode("510010", "No se soportan distintos algoritmos de huella en las referencias de una firma"); //$NON-NLS-1$ //$NON-NLS-2$
 
 	}
 }
