@@ -1,5 +1,6 @@
 package es.gob.afirma.core.misc;
 
+import java.io.File;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -9,6 +10,7 @@ import javax.xml.parsers.ParserConfigurationException;
 import javax.xml.parsers.SAXParser;
 import javax.xml.parsers.SAXParserFactory;
 
+import org.w3c.dom.Document;
 import org.xml.sax.EntityResolver;
 import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
@@ -25,6 +27,9 @@ public class SecureXmlBuilder {
     private static SAXParserFactory SAX_FACTORY = null;
 
 	private static final Logger LOGGER = Logger.getLogger("es.gob.afirma"); //$NON-NLS-1$
+
+	private static String docBuilderClassName = null;
+	private static ClassLoader classLoader = null;
 
 	/**
 	 * Obtiene un generador de &aacute;boles DOM con el que crear o cargar un XML.
@@ -44,8 +49,29 @@ public class SecureXmlBuilder {
 	}
 
 	private static DocumentBuilderFactory createSecureDocumentBuilderFactory() throws ParserConfigurationException {
-		final DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
-		dbf.setFeature(SecureXmlConstants.FEATURE_SECURE_PROCESSING, true);
+		DocumentBuilderFactory dbf;
+		if (docBuilderClassName != null) {
+			try {
+				dbf = DocumentBuilderFactory.newInstance(
+						"org.apache.xerces.jaxp.DocumentBuilderFactoryImpl",
+						classLoader != null ? classLoader : SecureXmlBuilder.class.getClassLoader()
+				);
+			}
+			catch (final Exception e) {
+				LOGGER.log(Level.WARNING, "No se ha podido cargar la implementacion de DocumentBuilderFactory '" + docBuilderClassName + "', se usara la implementacion por defecto", e); //$NON-NLS-1$ //$NON-NLS-2$
+				dbf = DocumentBuilderFactory.newInstance();
+			}
+		}
+		else {
+			dbf = DocumentBuilderFactory.newInstance();
+		}
+
+		try {
+			dbf.setFeature(SecureXmlConstants.FEATURE_SECURE_PROCESSING, true);
+		}
+		catch (final ParserConfigurationException e) {
+			LOGGER.log(Level.WARNING, "El proveedor no es compatible con la caracteristica FEATURE_SECURE_PROCESSING. Se usaran el resto de opciones de seguridad", e); //$NON-NLS-1$
+		}
 		dbf.setFeature(SecureXmlConstants.FEATURE_DISALLOW_DOCTYPE_DECL, true);
 		dbf.setFeature(SecureXmlConstants.FEATURE_EXTERNAL_GENERAL_ENTITIES, false);
 		dbf.setFeature(SecureXmlConstants.FEATURE_EXTERNAL_PARAMETER_ENTITIES, false);
@@ -112,11 +138,16 @@ public class SecureXmlBuilder {
 	private static SAXParserFactory createSecureSAXParserFactory() throws SAXNotSupportedException,
 			SAXNotRecognizedException, ParserConfigurationException {
 		final SAXParserFactory spf = SAXParserFactory.newInstance();
-		spf.setFeature(SecureXmlConstants.FEATURE_SECURE_PROCESSING, true);
-		spf.setFeature(SecureXmlConstants.FEATURE_DISALLOW_DOCTYPE_DECL, true);
 
 		// Desactivamos las caracteristicas que permiten la carga de elementos externos.
 		// No todas las implementaciones JAXP reconocen todas las caracteristicas SAX.
+		try {
+			spf.setFeature(SecureXmlConstants.FEATURE_SECURE_PROCESSING, true);
+		}
+		catch (final ParserConfigurationException e) {
+			LOGGER.log(Level.WARNING, "El proveedor no es compatible con la caracteristica FEATURE_SECURE_PROCESSING. Se usaran el resto de opciones de seguridad", e); //$NON-NLS-1$
+		}
+		spf.setFeature(SecureXmlConstants.FEATURE_DISALLOW_DOCTYPE_DECL, true);
 		spf.setFeature(SecureXmlConstants.FEATURE_EXTERNAL_GENERAL_ENTITIES, false); //$NON-NLS-1$
 		spf.setFeature(SecureXmlConstants.FEATURE_EXTERNAL_PARAMETER_ENTITIES, false); //$NON-NLS-1$
 		spf.setFeature(SecureXmlConstants.FEATURE_LOAD_EXTERNAL_DTD, false); //$NON-NLS-1$
@@ -139,4 +170,29 @@ public class SecureXmlBuilder {
 		}
 	}
 
+	/**
+	 * Establece la implementaci&oacute;n de DocumentBuilderFactory que se usar&aacute; para crear los
+	 * generadores de &aacute;rboles DOM.
+	 * @param docBuilderClassName Nombre de la clase de la implementaci&oacute;n.
+	 * @param classLoader Cargador de clases a usar para cargar la implementaci&oacute;n. Si es {@code null}
+	 * se usar&aacute; el cargador de clases por defecto.
+	 * @throws ParserConfigurationException Cuando ocurre un error durante la creaci&oacute;n.
+	 */
+	public static void setDocumentBuilderFactoryImplementation(String docBuilderClassName, ClassLoader classLoader) throws ParserConfigurationException {
+		SecureXmlBuilder.docBuilderClassName = docBuilderClassName;
+		SecureXmlBuilder.classLoader = classLoader;
+
+		if (SECURE_BUILDER_FACTORY != null) {
+			SECURE_BUILDER_FACTORY = createSecureDocumentBuilderFactory();
+		}
+	}
+
+	public static void main(String[] args) throws Exception {
+
+		File xmlFile = new File("C:\\Users\\carlos.gamuci\\OneDrive - Ricoh Europe PLC\\Desktop\\descifrado.xml");
+
+		DocumentBuilder builder = SecureXmlBuilder.getSecureDocumentBuilder();
+		Document xml =	builder.parse(xmlFile);
+		System.out.println("FIN");
+	}
 }
