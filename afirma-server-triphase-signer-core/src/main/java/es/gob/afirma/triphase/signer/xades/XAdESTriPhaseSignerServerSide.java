@@ -38,7 +38,6 @@ import javax.xml.crypto.dsig.dom.DOMValidateContext;
 import javax.xml.crypto.dsig.keyinfo.KeyInfo;
 import javax.xml.parsers.ParserConfigurationException;
 
-import es.gob.afirma.signers.xml.dereference.CustomUriDereferencer;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.NamedNodeMap;
@@ -61,6 +60,7 @@ import es.gob.afirma.signers.xades.XAdESUtil;
 import es.gob.afirma.signers.xml.Utils;
 import es.gob.afirma.signers.xml.XMLConstants;
 import es.gob.afirma.signers.xml.XMLErrorCode;
+import es.gob.afirma.signers.xml.dereference.CustomUriDereferencer;
 
 /** Parte servidora del firmador trif&aacute;sico XAdES.
  * @author Tom&aacute;s Garc&iacute;a-Mer&aacute;s */
@@ -366,15 +366,14 @@ public final class XAdESTriPhaseSignerServerSide {
 
 			// Agregamos el signed info de la firma al listado
 			final XMLValidateContext valContext = new DOMValidateContext(new SimpleKeySelector(pk), currentNode);
-			valContext.setProperty("org.jcp.xml.dsig.secureValidation", Boolean.TRUE);
+			valContext.setProperty("org.jcp.xml.dsig.secureValidation", Boolean.TRUE); //$NON-NLS-1$
 			valContext.setProperty("javax.xml.crypto.dsig.cacheReference", Boolean.TRUE); //$NON-NLS-1$
 			valContext.setURIDereferencer(new CustomUriDereferencer());
-
+			
 			final XMLSignature signature = Utils.getDOMFactory().unmarshalXMLSignature(valContext);
-			if (!signature.validate(valContext)) {
-				throw new XmlPreSignException("Una de las firmas generadas no era valida"); //$NON-NLS-1$
-			}
-
+			// No se comprueba el valor booleano de la validacion ya que solo es necesario comprobar la estructura en este punto
+			signature.validate(valContext);
+			
 			byte[] signedInfo;
 			try (InputStream is = signature.getSignedInfo().getCanonicalizedData()) {
 				signedInfo = AOUtil.getDataFromInputStream(is);

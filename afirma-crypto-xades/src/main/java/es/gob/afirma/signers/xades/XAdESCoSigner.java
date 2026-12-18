@@ -299,19 +299,20 @@ public final class XAdESCoSigner {
 		// Localizamos la primera firma (primer nodo "Signature") en profundidad en el arbol de firma.
 		// Se considera que todos los objetos "Signature" del documento firman (referencian) los mismos
 		// objetos, por lo que podemos extraerlos de cualquiera de ellas.
-		// Buscamos dentro de la firma la refencia a los atributos firmados y, mediante esta referencia
+		// Buscamos dentro de la firma la referencia a los atributos firmados y, mediante esta referencia
 		// y el propio nodo de atributos, obtenemos la URL del tipo que declara y el espacio de nombres
 		// de XAdES que se debe utilizar
 		final Element signatureElement = XAdESUtil.getFirstSignatureElement(docSig.getDocumentElement());
 		final Element signedPropertiesReference = XAdESUtil.getSignedPropertiesReference(signatureElement);
 
-		// Identificamos el Almacenaremos ademas, el tipo con el que se declara la referencia de los SignedPropeties y el
-		// Id del propio nodo SignedPropeties para poder generar la nueva firma con los mismos datos.
+		// Identificamos el tipo con el que se declara la referencia de los SignedProperties
 		String signedPropertiesType = signedPropertiesReference.getAttribute("Type"); //$NON-NLS-1$
 		if (signedPropertiesType == null || signedPropertiesType.isEmpty()) {
 			signedPropertiesType = XAdESConstants.REFERENCE_TYPE_SIGNED_PROPERTIES;
 		}
-		final Element signedPropertiesElement = XAdESUtil.getSignedPropertiesElement(signatureElement, signedPropertiesReference);
+
+		final Element signedPropertiesElement = XAdESUtil.getSignedPropertiesElement(signatureElement,
+				signedPropertiesReference);
 		String xadesNamespace = signedPropertiesElement.getNamespaceURI();
 		if (xadesNamespace == null) {
 			xadesNamespace = XAdESConstants.DEFAULT_NAMESPACE_XADES;
@@ -337,9 +338,12 @@ public final class XAdESCoSigner {
 		XMLObject newInternalObject = null;
 		boolean isEnveloping = false;
 		String referenceId = null;
+
 		final List<Element> dataReferencesList = XAdESUtil.getSignatureDataReferenceList(signatureElement);
+
 		// Obtenemos el prefijo del elemento de la primera firma para copiarlo en la nueva
 		final String xmlsigPrefix = signaturesList.item(0).getPrefix();
+
 		for (final Element currentReference : dataReferencesList) {
 
 			// Buscamos las transformaciones declaradas en la Referencia,
@@ -373,8 +377,7 @@ public final class XAdESCoSigner {
 				referenceType = null;
 			}
 
-
-			// Agregamos a la firma las referencia al dato y los tipos que esta tenga asociados
+			// Agregamos a la firma las referencias al dato y los tipos que esta tenga asociados
 
 			// Firmas manifest
 			if (XAdESConstants.REFERENCE_TYPE_MANIFEST.equals(referenceType)) {
@@ -441,9 +444,11 @@ public final class XAdESCoSigner {
 						} else if (!Boolean.parseBoolean(allowXPathNotFoundSigns)) {
 							throw new AOException(XMLErrorCode.Functional.XPATH_NOT_FOUND);
 						}
+
 						try {
 							String signatureNodeName = XMLConstants.TAG_SIGNATURE;
 							String prefix = ""; //$NON-NLS-1$
+
 							if (xmlsigPrefix != null && !xmlsigPrefix.isEmpty()) {
 								prefix = xmlsigPrefix;
 								signatureNodeName = prefix + ":" + signatureNodeName; //$NON-NLS-1$
@@ -493,6 +498,7 @@ public final class XAdESCoSigner {
 					else {
 						// Recorremos los hijos al reves para acceder antes a los datos y las firmas
 						final NodeList rootChildNodes = docElement.getChildNodes();
+
 						for (int j = rootChildNodes.getLength() - 1; j >= 0; j--) {
 
 							nodeAttributeId = rootChildNodes.item(j).getAttributes() != null ?
@@ -533,9 +539,11 @@ public final class XAdESCoSigner {
 					final NodeList signatureChildNodes = docSig.getElementsByTagNameNS(
 							XMLConstants.DSIGNNS, XMLConstants.TAG_SIGNATURE
 							).item(0).getChildNodes();
+
 					for (int j = 0; j < signatureChildNodes.getLength(); j++) {
 						final Node subNode = signatureChildNodes.item(j);
 						final NamedNodeMap nnm = subNode.getAttributes();
+
 						if (nnm != null) {
 							final Node idAttrNode = nnm.getNamedItem(XAdESConstants.ID_IDENTIFIER);
 							if (idAttrNode != null && dataNodeId.equals(idAttrNode.getNodeValue())) {
@@ -571,7 +579,7 @@ public final class XAdESCoSigner {
 							}
 						}
 
-						// crea el nuevo elemento Object que con el documento afirmar
+						// Crea el nuevo elemento Object con el documento a firmar
 						final List<XMLStructure> structures = new ArrayList<>(1);
 						structures.add(new DOMStructure(dataObjectElement.getFirstChild().cloneNode(true)));
 
@@ -594,24 +602,59 @@ public final class XAdESCoSigner {
 										)
 								);
 					}
-					// Firma detached
+
+					// Firma detached con referencia externa
+					else if (referenceUri.startsWith("http://") || referenceUri.startsWith("https://")  //$NON-NLS-1$//$NON-NLS-2$
+							|| referenceUri.startsWith("ftp://") || referenceUri.startsWith("file://")) { //$NON-NLS-1$ //$NON-NLS-2$
+
+						// Obtenemos el algoritmo de digest de la referencia original
+						final NodeList digestMethodNodes = currentReference.getElementsByTagNameNS(XMLConstants.DSIGNNS,
+								"DigestMethod"); //$NON-NLS-1$
+
+						final Element digestMethodElement = (Element) digestMethodNodes.item(0);
+
+						// Obtenemos el DigestValue de la referencia original
+						final NodeList digestValueNodes = currentReference.getElementsByTagNameNS(XMLConstants.DSIGNNS,
+								"DigestValue"); //$NON-NLS-1$
+
+						final Element digestValueElement = (Element) digestValueNodes.item(0);
+
+						if (digestMethodElement == null || digestValueElement == null) {
+							throw new AOException("La referencia externa no contiene DigestMethod o DigestValue", //$NON-NLS-1$
+									ErrorCode.Functional.SIGNING_MALFORMED_SIGNATURE); 
+						}
+
+						try {
+							final String originalDigestAlgorithm = digestMethodElement.getAttribute("Algorithm"); //$NON-NLS-1$
+
+							final byte[] originalDigestValue = java.util.Base64.getMimeDecoder()
+									.decode(digestValueElement.getTextContent());
+
+							// Creamos el DigestMethod con el algoritmo original
+							final DigestMethod originalDigestMethod = fac.newDigestMethod(originalDigestAlgorithm,
+									null);
+
+							// Creamos la referencia reutilizando el digest original
+							// sin necesidad de acceder al recurso externo
+							referenceList.add(fac.newReference(referenceUri, originalDigestMethod, currentTransformList,
+									referenceType, referenceId, originalDigestValue));
+						} catch (final Exception e) {
+							throw new AOException("No se ha podido reutilizar el DigestValue de la referencia externa", //$NON-NLS-1$
+									ErrorCode.Functional.SIGNING_MALFORMED_SIGNATURE);
+						}
+					}
+
+					// Firma detached convencional
 					else {
 						// Agregamos la referencia a los datos ya existentes
-						referenceList.add(
-								fac.newReference(
-										referenceUri,
-										digestMethod,
-										currentTransformList,
-										referenceType,
-										referenceId
-										)
-								);
+						referenceList.add(fac.newReference(referenceUri, digestMethod, currentTransformList,
+								referenceType, referenceId));
 					}
 				}
+
 				// Agregamos a la firma el tipo de los datos de esta referencia (DataObjectFormat)
 				addReferenceDataObjectFormat(objectFormats, referenceId, mimeType, oid, encoding);
 			}
-
 		}
 
 		// Instancia XAdES
