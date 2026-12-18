@@ -3,6 +3,7 @@ package es.gob.afirma.core.misc;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import javax.xml.parsers.ParserConfigurationException;
 import javax.xml.transform.Transformer;
 import javax.xml.transform.TransformerConfigurationException;
 import javax.xml.transform.TransformerFactory;
@@ -23,12 +24,18 @@ public class SecureXmlTransformer {
 		if (TRANSFORMER_FACTORY == null) {
 			TRANSFORMER_FACTORY = TransformerFactory.newInstance();
 			try {
-				TRANSFORMER_FACTORY.setFeature(SecureXmlConstants.FEATURE_SECURE_PROCESSING, Boolean.TRUE.booleanValue());
+				TRANSFORMER_FACTORY.setFeature(SecureXmlConstants.FEATURE_SECURE_PROCESSING, true);
+			}
+			catch (final TransformerConfigurationException e) {
+				Logger.getLogger("es.gob.afirma").log(Level.WARNING, "El proveedor no es compatible con la caracteristica FEATURE_SECURE_PROCESSING. Se usaran el resto de opciones de seguridad", e); //$NON-NLS-1$ //$NON-NLS-2$
+			}
+			try {
 				TRANSFORMER_FACTORY.setAttribute(SecureXmlConstants.ATTRIBUTE_ACCESS_EXTERNAL_DTD, ""); //$NON-NLS-1$
 				TRANSFORMER_FACTORY.setAttribute(SecureXmlConstants.ATTRIBUTE_ACCESS_EXTERNAL_STYLESHEET, ""); //$NON-NLS-1$
 			}
 			catch (final Exception e) {
-				Logger.getLogger("es.gob.afirma").log(Level.WARNING, "No se ha podido establecer el procesado seguro en la factoria XML: " + e); //$NON-NLS-1$ //$NON-NLS-2$
+				Logger.getLogger("es.gob.afirma").log(Level.WARNING, "No se ha podido establecer el procesado seguro en la factoria XML", e); //$NON-NLS-1$ //$NON-NLS-2$
+				throw new TransformerConfigurationException("No se ha podido establecer el procesado seguro en la factoria XML", e); //$NON-NLS-1$
 			}
 
 		}
