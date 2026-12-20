@@ -404,7 +404,7 @@ public final class PdfTimestamper {
 			IllegalArgumentException, InvocationTargetException,
 			NoSuchMethodException, SecurityException {
 		return cmsTimestamperClass
-				.getConstructor(tsaParamsClass.getClass())
+				.getConstructor(tsaParamsClass)
 				.newInstance(tsaParams);
 	}
 }
