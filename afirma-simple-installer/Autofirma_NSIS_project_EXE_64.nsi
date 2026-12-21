@@ -197,10 +197,10 @@ Section "Autofirma" sPrograma
 	StrCpy $PATH "Autofirma"
 
 	;Comprobamos que el sistema sea de 64bits y salimos en caso contrario
-	System::Call 'kernel32::GetCurrentProcess()i.r0'
-	System::Call 'kernel32::IsWow64Process(ir0,*i.r1)i.r2?e'
-	pop $3
-	${If} $1 != 1
+	Call isSystem64Arch
+	Pop $0
+	   
+	${If} $0 != "true"
 		MessageBox MB_OK "No se puede instalar Autofirma 64 bits en un entorno 32 bits." 
 		Quit
 	${EndIf}
@@ -209,15 +209,24 @@ Section "Autofirma" sPrograma
 	;su numero de version y se dejara configurado el registro a 32 o 64 bits segun corresponda
 	Call CheckVersionInstalled
 	Pop $R1
+	Pop $R2
+
 	${If} $R1 != ""
 		; Si es la misma version o superior, detenemos el proceso. Si no, se elimina.
-		${VersionCheckNew} $R1 ${VERSION} "$R2"
-		${If} $R2 = 0
+		${VersionCheckNew} $R1 ${VERSION} "$R3"
+		${If} $R3 = 0
 		  MessageBox MB_OK "Esta versión de Autofirma ya está instalada." 
 		  Quit
-		${ElseIf} $R2 <> 2
+		${ElseIf} $R3 <> 2
 		  MessageBox MB_OK "La versión actual de Autofirma es más nueva que la que se quiere instalar."
 		  Quit
+		${EndIf}
+
+		; Eliminamos la version encontrada, indicando su arquitectura para que se busque la correcta
+		${If} $R2 == 32
+		  SetRegView 32
+		${ElseIf} $R2 == 64
+		  SetRegView 64
 		${EndIf}
 		Call RemoveOldVersions
 	${EndIf}
@@ -292,27 +301,27 @@ Section "Autofirma" sPrograma
 	;CascadeAfirma.reg
 	WriteRegStr HKEY_CLASSES_ROOT "*\shell\afirma.sign" "" "Firmar con Autofirma"
 	WriteRegStr HKEY_CLASSES_ROOT "*\shell\afirma.sign" "Icon" "$INSTDIR\$PATH\Autofirma.exe"
-	WriteRegStr HKEY_CLASSES_ROOT "*\shell\afirma.sign\command" "" '$INSTDIR\$PATH\Autofirma.exe sign -gui -i "%1"'
+	WriteRegStr HKEY_CLASSES_ROOT "*\shell\afirma.sign\command" "" '"$INSTDIR\$PATH\Autofirma.exe" sign -gui -i "%1"'
 
 	;Verify
 	; .csig
 	WriteRegStr HKEY_CLASSES_ROOT ".csig" "" "Firma binaria CMS/CAdES"
 	WriteRegStr HKEY_CLASSES_ROOT ".csig\DefaultIcon" "" "$INSTDIR\$PATH\ic_firmar.ico"
 	WriteRegStr HKEY_CLASSES_ROOT ".csig\shell\Verify" "" "Verificar con Autofirma"
-	WriteRegStr HKEY_CLASSES_ROOT ".csig\shell\Verify\command" "" '$INSTDIR\$PATH\Autofirma.exe verify -gui -i "%1"'
+	WriteRegStr HKEY_CLASSES_ROOT ".csig\shell\Verify\command" "" '"$INSTDIR\$PATH\Autofirma.exe" verify -gui -i "%1"'
 
 	;Verify
 	; .xsig
 	WriteRegStr HKEY_CLASSES_ROOT ".xsig" "" "Firma XMLDSig/XAdES"
 	WriteRegStr HKEY_CLASSES_ROOT ".xsig\DefaultIcon" "" "$INSTDIR\$PATH\ic_firmar.ico"
 	WriteRegStr HKEY_CLASSES_ROOT ".xsig\shell\Verify" "" "Verificar con Autofirma"
-	WriteRegStr HKEY_CLASSES_ROOT ".xsig\shell\Verify\command" "" '$INSTDIR\$PATH\Autofirma.exe verify -gui -i "%1"'
+	WriteRegStr HKEY_CLASSES_ROOT ".xsig\shell\Verify\command" "" '"$INSTDIR\$PATH\Autofirma.exe" verify -gui -i "%1"'
 	
 	;Protocolo afirma
 	WriteRegStr HKEY_CLASSES_ROOT "afirma" "" "URL:Afirma Protocol"
 	WriteRegStr HKEY_CLASSES_ROOT "afirma\DefaultIcon" "" "$INSTDIR\$PATH\ic_firmar.ico"
 	WriteRegStr HKEY_CLASSES_ROOT "afirma" "URL Protocol" ""
-	WriteRegStr HKEY_CLASSES_ROOT "afirma\shell\open\command" "" '$INSTDIR\$PATH\Autofirma.exe "%1"'
+	WriteRegStr HKEY_CLASSES_ROOT "afirma\shell\open\command" "" '"$INSTDIR\$PATH\Autofirma.exe" "%1"'
 
 	; Eliminamos los certificados generados en caso de que existan por una instalacion previa
 	IfFileExists "$INSTDIR\$PATH\Autofirma_ROOT.cer" 0 +2
@@ -325,8 +334,10 @@ Section "Autofirma" sPrograma
 	${If} $Firefox_Integration_Checkbox_State == ${BST_CHECKED}
 		StrCpy $R0 "-firefox_roots"
 	${Endif}
-	ExecWait '"$INSTDIR\$PATH\AutofirmaConfigurador.exe" $R0 /passive'
-	
+
+	IfFileExists "$INSTDIR\$PATH\AutofirmaConfigurador.exe" 0 +2
+		ExecWait '"$INSTDIR\$PATH\AutofirmaConfigurador.exe" $R0 /passive'
+		
 	; Eliminamos los certificados de versiones previas del sistema
 	Call DeleteCertificateOnInstall
 
@@ -342,6 +353,9 @@ Section "Autofirma" sPrograma
 	;Se actualiza la variable PATH con la ruta de instalacion
 	Push "$INSTDIR\$PATH"
 	Call AddToPath
+
+	; Refrescamos el entorno para que asuman los cambios en el escritorio, menu inicio, asociacion de ficheros...
+	Call RefreshShell
 
 SectionEnd
 
@@ -392,17 +406,33 @@ Function .onSelChange
 	
 FunctionEnd
 
-!define CERT_STORE_CERTIFICATE_CONTEXT  1
-!define CERT_NAME_ISSUER_FLAG           1
-!define CERT_NAME_SIMPLE_DISPLAY_TYPE   4
+;Function isSystem64Arch
+; Comprueba si el systema es de 64 bits.
+; Uso:
+;   Call isSystem64Arch
+;   Pop $R0
+;		 - $R0 sera "true" si el sistema es de 64 bits.
+Function isSystem64Arch
+    Push $R0
+	Push $R1
+	Push $0
+	Push $1
+	Push $2
+	
+	;Comprobamos que el sistema sea de 64bits y salimos en caso contrario
+	System::Call 'kernel32::GetCurrentProcess()i.r0'
+	System::Call 'kernel32::IsWow64Process(ir0,*i.r1)i.r2?e'
+	Pop $R1
 
-!define CERT_QUERY_OBJECT_FILE 1
-!define CERT_QUERY_CONTENT_FLAG_ALL 16382
-!define CERT_QUERY_FORMAT_FLAG_ALL 14
-!define CERT_STORE_PROV_SYSTEM 10
-!define CERT_STORE_OPEN_EXISTING_FLAG 0x4000
-!define CERT_SYSTEM_STORE_LOCAL_MACHINE 0x20000
-!define CERT_STORE_ADD_ALWAYS 4
+	IntCmp $1 1 0 +2
+	  StrCpy $R0 "true" 
+
+	Pop $2
+	Pop $1
+	Pop $0
+	Pop $R1
+    Exch $R0
+FunctionEnd
 
 ;Function isValidJavaVersionAvailable
 ; Check if its available by PATH a compatible Java version (8+).
@@ -528,32 +558,45 @@ FunctionEnd
 ;		 - $R0 is "true" if the Java architecture is 64-bit o "false" otherwise.
 Function isJava64Arch
 
-  Push $0
-  Push $1
+  Push $R0
+  Push $R1
 
   ; Ejecutamos "java -version", que devolvera un resultado valido si java esta en el PATH
   nsExec::ExecToStack 'java -Xinternalversion'
-  Pop $0 ; Codigo de salida
-  StrCmp $0 "error" novalidjava
-  StrCmp $0 "timeout" novalidjava
-  Pop $0 ; Texto de salida
+  Pop $R0 ; Codigo de salida
+  StrCmp $R0 "error" novalidjava
+  StrCmp $R0 "timeout" novalidjava
+  Pop $R0 ; Texto de salida
 
   ; Consideraremos que es un Java de 64 bits si la cadena de salida contiene la subcadena "64-Bit"
-  Push $0
+  Push $R0
   Push "64-Bit"
   Call StrContains
-  Pop $1
-  StrCpy $0 "true"
-  StrCmp $1 "" novalidjava return
+  Pop $R1
+  StrCpy $R0 "true"
+  StrCmp $R1 "" novalidjava return
 
   novalidjava:
-    StrCpy $0 "false"
+    StrCpy $R0 "false"
   
   return:
-    Pop $1
-    Exch $0
+    Pop $R1
+    Exch $R0
 
 FunctionEnd
+
+!define CERT_STORE_CERTIFICATE_CONTEXT  1
+!define CERT_NAME_ISSUER_FLAG           1
+!define CERT_NAME_SIMPLE_DISPLAY_TYPE   4
+
+!define CERT_QUERY_OBJECT_FILE 1
+!define CERT_QUERY_CONTENT_FLAG_ALL 16382
+!define CERT_QUERY_FORMAT_FLAG_ALL 14
+!define CERT_STORE_PROV_SYSTEM 10
+!define CERT_STORE_OPEN_EXISTING_FLAG 0x4000
+!define CERT_SYSTEM_STORE_LOCAL_MACHINE 0x20000
+!define CERT_STORE_ADD_ALWAYS 4
+
 
 ;Function AddCertificateToStore
 
@@ -597,22 +640,103 @@ FunctionEnd
 ;Identifica la version instalada de Autofirma.
 ;Devuelve la cadena con el numero de version y deja el registro configurado
 ;para la arquitectura correspondiente a la version identificada
+;Function CheckVersionInstalled
+; Identifica si hay una version instalada de Autofirma y su arquitectura.
+; Uso:
+;   Call CheckVersionInstalled
+;   Pop $R0		; Version de la aplicacion instalada o cadena vacia si no se encontro
+;   Pop $R1		; Arquitectura (32 o 64) de la version encontrada o cadena vacia si no se encontro
 Function CheckVersionInstalled
+    Push $R0
+    Push $R1
 
-  ;Buscamos en 64 bits			  
-  SetRegView 64
-  ReadRegStr $R0 HKLM "SOFTWARE\$PATH" "Version"
+	; Vamos a buscar la aplicacion primero con en la vista de registro por defecto
+	SetRegView 64
+	Call CheckVersionInstalledByRegistry
+	Pop $R0
 
-  ;Si lo hemos encontrado ya, salimos 
-  IfErrors +2
-	Goto End
+	; Si se encontro una version instalada, salimos ya
+	${If} $R0 != ""
+	  StrCpy $R1 64
+	  Goto End
+	${EndIf}
+	
+	; Si no se ha encontrado, probamos a buscar en la vista de 32 bits
+	SetRegView 32
+	Call CheckVersionInstalledByRegistry
+	Pop $R0
 
-  ;Buscamos en 32 bits
-  SetRegView 32
-  ReadRegStr $R0 HKLM "SOFTWARE\$PATH" "Version"
- 
+	${If} $R0 != ""
+	  StrCpy $R1 32
+    ${EndIf}
+
   End:
-	Push $R0 ; output
+    Exch $R1 ; Arquitectura
+    Exch
+	Exch $R0 ; Version o cadena vacia si no se encontro
+FunctionEnd
+
+;Function CheckVersionInstalledByRegistry
+; Identifica si hay una version instalada de la aplicacion para la vista de registro seleccionada.
+; Uso:
+;   Call CheckVersionInstalledByRegistry
+;   Pop $R0		; Version de la aplicacion instalada o cadena vacia si no se encontro
+Function CheckVersionInstalledByRegistry
+    Push $R0
+	Push $0
+	Push $1
+	Push $2
+	Push $3
+	Push $4
+
+	; Comprobamos en la entrada de registro del instalador EXE
+	ClearErrors
+	ReadRegStr $R0 HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\$PATH\" "UninstallString"
+
+	; Si no se encontro la cadena de la instalacion EXE, pasamos a comprobar si se encuentra la del MSI				
+	IfErrors CheckMsiEntry
+	
+	; Se ha encontrado la entrada, se busca la version
+	ReadRegStr $R0 HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\$PATH\" "DisplayVersion"
+	Goto End
+	
+	; Comprobamos si se encuentra instalada la aplicacion en los registros del instalador MSI
+	CheckMsiEntry:
+		; Recorremos todas las entradas suceptibles de ser la de la aplicacion
+		${registry::Open} "HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall" "/K=0 /V=1 /S=0 /B=1 /N='DisplayName'" $0
+		; Si no habia ninguna entrada, damos por finalizada la busqueda. Si no, leemos la primera
+		StrCmp $0 0 0 CheckRegistryLoop
+		Goto End
+
+	; Bucle de busqueda de la entrada de la aplicacion
+	CheckRegistryLoop:
+		; Leemos la entrada
+		${registry::Find} "$0" $1 $2 $3 $4
+
+		; Si ya no hay mas entradas, salimos del bucle
+		StrCmp $4 '' Close
+
+		; Si no es una clave valida, pasamos a la siguiente
+		StrCmp $4 "REG_SZ" 0 CheckRegistryLoop
+		; Comprobamos si el nombre la aplicacion de la entrada es el de la nuestra (Autofirma o AutoFirma). Si no, pasamos a la siguiente
+		StrCmp $3 "Autofirma" +2 0
+		StrCmp $3 "AutoFirma" 0 CheckRegistryLoop
+		; Leemos la version
+		ReadRegStr $R0 HKLM $1 "DisplayVersion"
+	
+	; Salida del bucle
+	Close:
+		${registry::Close} "$0"
+		${registry::Unload}
+
+  	; Fin de la ejecucion
+    End:
+      Pop $4
+	  Pop $3
+	  Pop $2
+	  Pop $1
+	  Pop $0
+	  Exch $R0 ; Version
 FunctionEnd
 
 Function VersionCheck
@@ -867,7 +991,9 @@ Section "uninstall"
 	Call un.DeleteCertificate
 	
 	; Ejecutamos el proceso de desinstalacion del Configurador java
-	ExecWait '"$INSTDIR\$PATH\AutofirmaConfigurador.exe" -uninstall /passive'
+
+	IfFileExists "$INSTDIR\$PATH\AutofirmaConfigurador.exe" 0 +2
+		ExecWait '"$INSTDIR\$PATH\AutofirmaConfigurador.exe" -uninstall /passive'
 
 	;Borramos el subdirectorio con todos los recursos salvo el desinstalador
 	;y bloqueamos la ejecucion hasta que este listo
@@ -901,6 +1027,8 @@ Section "uninstall"
 	Delete "$DESKTOP\Autofirma.lnk"
 	RMDir /r $SMPROGRAMS\$PATH
 	
+	; Refrescamos el entorno para que asuman los cambios en el escritorio, menu inicio, asociacion de ficheros...
+	Call un.RefreshShell
 	;Eliminamos las entradas de registro en la vista de 64 bits
 	SetRegView 64
 	Call un.UninstallFromRegistry
@@ -955,23 +1083,37 @@ FunctionEnd
 !insertmacro StrContains ""
 !insertmacro StrContains "un."
 
+;Function RemoveOldVersions
+;
 ; Funcion para eliminar versiones anteriores de Autofirma. Las versiones se
 ; buscan a traves del registro, para lo cual afecta si se tiene configurada la
 ; vista de 32 o 64 bits
 ; Uso:
 ;   Call RemoveOldVersions
 Function RemoveOldVersions
+    Push $R0
+    Push $R1
+	Push $R2
+    Push $0
+    Push $1
+    Push $2
+    Push $3
+    Push $4
+    Push $5
+	; Clave de registro en la que se hara copia de la configuracion de la version anterior
+    Push $6
+	; Cadena de desinstalacion
+	Push $7
   
 	; Comprueba que este ya instalada
 	ClearErrors
-	ReadRegStr $R0 HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\$PATH\" "UninstallString"
+	ReadRegStr $7 HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\$PATH\" "UninstallString"
 
-	${If} ${Errors}
-		Goto CheckAutofirmaVersion
-	${EndIf}
+	IfErrors CheckMsiEntry
 	
 	; Se ha encontrado Autofirma instalado
 	ReadRegStr $R1 HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\$PATH\" "DisplayVersion"
+
 	${VersionCheckNew} $R1 ${VERSION} "$R2"
 	${If} $R2 = 2
 		; Informamos de que existe una version anterior, ofrecemos el eliminarla y cerramos el
@@ -984,24 +1126,29 @@ Function RemoveOldVersions
 	Goto End
 	
 	; No se encontro Autofirma instalado por el primer metodo, lo comprobamos de otra forma
-	CheckAutofirmaVersion:
+	CheckMsiEntry:
+	
 		${registry::Open} "HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall" "/K=0 /V=1 /S=0 /B=1 /N='DisplayName'" $0
-		StrCmp $0 0 0 searchAutofirmaLoop
+		StrCmp $0 0 0 CheckRegistryLoop
 		Goto End
 
-		searchAutofirmaLoop:
+	CheckRegistryLoop:
+		
+		; Leemos la entrada
 		${registry::Find} "$0" $1 $2 $3 $4
 
-		; Si hemos terminado la busqueda, salimos del bucle
-		StrCmp $4 '' close
+		; Si ya no hay mas entradas, salimos del bucle
+		StrCmp $4 '' Close
 
-		; Si hemos encontrado el registro, obtenemos la cadena de desinstalacion, preparamos las variables y dejamos de repetir el bucle
-		StrCmp $4 "REG_SZ" 0 searchAutofirmaLoop
-		StrCmp $3 "AutoFirma" +2 0
-		StrCmp $3 "Autofirma" 0 searchAutofirmaLoop
-		ReadRegStr $R0 HKLM $1 "UninstallString"
-		
-		close:
+		; Si no es una clave valida, pasamos a la siguiente
+		StrCmp $4 "REG_SZ" 0 CheckRegistryLoop
+
+		; Comprobamos si el nombre la aplicacion de la entrada es el de la nuestra (Autofirma o AutoFirma). Si no, pasamos a la siguiente
+		StrCmp $3 "Autofirma" +2 0
+		StrCmp $3 "AutoFirma" 0 CheckRegistryLoop
+		ReadRegStr $7 HKLM $1 "UninstallString"
+
+		Close:
 		${registry::Close} "$0"
 		${registry::Unload}
 
@@ -1065,19 +1212,19 @@ Function RemoveOldVersions
 		; Almacenamos en $R1 la ruta desde la que ejecutar la desinstalacion (directorio del sistema)
 		; Almacenamos en $R2 la sentencia de desinstalacion agregando parametros para que sea silenciosa
 		StrCpy $R1 $SYSDIR
-		StrCpy $R2 "$R0 /qn"
+		StrCpy $R2 "$7 /qn"
 		
-		Push $R0
+		Push $7
 		Push "msiexec"
 		Call StrStr
 		Pop $0
 
 		; Si no es una instalacion MSI, pisamos las variables por las apropiadas para la desinstalacion convencional
 		StrCmp $0 "" 0 EjecutarDesinstalador
-			Push $R0
+			Push $7
 			Call GetParent
 			Pop $R1	
-			StrCpy $R2 '"$R0" /S _?=$R1'
+			StrCpy $R2 '"$7" /S _?=$R1'
 			; Si el directorio de instalacion es distinto del anterior, establecemos una variable para senalar que
 			; queremos que se elimine ese directorio despues de la desinstalacion, ya que sabemos que quedaran restos
 			; del instalador EXE anterior
@@ -1123,6 +1270,17 @@ Function RemoveOldVersions
 
 	End:
 	
+    Pop $7
+	Pop $6
+    Pop $5
+    Pop $4
+    Pop $3
+    Pop $2
+    Pop $1
+    Pop $0
+	Pop $R2
+    Pop $R1
+	Pop $R0
 FunctionEnd
 
 ; Funcion para copiar los valores de una clave de registro a otra.
@@ -1424,3 +1582,22 @@ FunctionEnd
 !macroend
 !insertmacro StrStr ""
 !insertmacro StrStr "un."
+
+
+!define SHCNE_ASSOCCHANGED 0x08000000
+!define SHCNF_IDLIST 0
+
+; RefreshShell - Refresca el entorno para que Windows perciba los cambios (iconos, menu inicio...)
+; Basado en el ejemplo de jerome tremblay: https://nsis.sourceforge.io/Refresh_shell_icons
+
+; Uso:
+;	Call RefreshShell
+
+!macro RefreshShell un
+Function ${un}RefreshShell
+  System::Call 'shell32.dll::SHChangeNotify(i, i, i, i) v \
+    (${SHCNE_ASSOCCHANGED}, ${SHCNF_IDLIST}, 0, 0)'
+FunctionEnd
+!macroend
+!insertmacro RefreshShell ""
+!insertmacro RefreshShell "un."

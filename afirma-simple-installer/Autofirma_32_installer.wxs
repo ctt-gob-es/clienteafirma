@@ -15,6 +15,19 @@
 	   	<!-- Detecta versiones anteriores ya instaladas en el equipo -->
 	    <MajorUpgrade AllowDowngrades="yes" />
 		
+		<!-- Bloquea Windows 11 antes de que MajorUpgrade elimine la versión anterior. -->
+
+		<Property Id="WINDOWSBUILDNUMBER">
+			<RegistrySearch Id="WindowsBuildNumber"
+							Root="HKLM"
+							Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion"
+							Name="CurrentBuildNumber"
+							Type="raw"
+							Win64="yes" />
+		</Property>
+
+		<Condition Message="Autofirma de 32 bits no es compatible con Windows 11 ni con versiones superiores. La instalación será cancelada. Utilice el instalador de Autofirma 64 bits.">Installed OR NOT WINDOWSBUILDNUMBER OR WINDOWSBUILDNUMBER &lt; 22000</Condition>
+
 		<Property Id="CREATE_ICON" Value="true" Secure="yes" Admin="yes" />
 		<Property Id="FIREFOX_SECURITY_ROOTS" Value="false" Secure="yes" Admin="yes" />
 		<Property Id="CERTIFICATE_PATH" Value="false" Secure="yes" Admin="yes" />
