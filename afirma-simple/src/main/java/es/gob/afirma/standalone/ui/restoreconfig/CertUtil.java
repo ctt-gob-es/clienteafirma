@@ -71,7 +71,7 @@ final class CertUtil {
 
 	private static final String CA_CERT_COMMONNAME = "Autofirma ROOT"; //$NON-NLS-1$
 
-	private static final int KEY_SIZE = 2048;
+	private static final int KEY_SIZE = 3072;
 
 	private static final String PROVIDER = "SC"; //$NON-NLS-1$
 

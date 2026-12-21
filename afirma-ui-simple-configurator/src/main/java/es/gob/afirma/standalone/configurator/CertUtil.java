@@ -59,7 +59,7 @@ import org.spongycastle.operator.jcajce.JcaContentSignerBuilder;
  * @author Tom&aacute;s Garc&iacute;a-Mer&aacute;s. */
 final class CertUtil {
 
-	private static final int KEY_SIZE = 2048;
+	private static final int KEY_SIZE = 3072;
 
 	private static final String PROVIDER = "SC"; //$NON-NLS-1$
 
